@@ -1,6 +1,7 @@
 import javax.swing.SwingUtilities;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
+import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.net.Socket;
 
@@ -26,7 +27,8 @@ public class ClientSocket {
         try {
             socket = new Socket(serverIp, serverPort);
             in = new BufferedReader(new InputStreamReader(socket.getInputStream(), "UTF-8"));
-            out = new PrintWriter(socket.getOutputStream(), true);
+            // 출력도 UTF-8 맞춰줘야 한글 안깨짐
+            out = new PrintWriter(new OutputStreamWriter(socket.getOutputStream(), "UTF-8"), true);
             isRunning = true;
 
             // 서버 메시지를 계속 받을 수 있는 백그라운드 스레드
@@ -112,6 +114,81 @@ public class ClientSocket {
                     case Protocol.ROOM_FAIL: // 방 입장 실패 알림 - 이미 꽉차있거나, 방이 없어졌을때?
                         String failMsg = tokens.length > 1 ? tokens[1] : "방 입장에 실패했습니다.";
                         gui.onRoomFail(failMsg);
+                        break;
+
+                    case Protocol.LEAVE_OK: // 방 나가기 확인 받으면 로비로 이동
+                        gui.onLeaveRoomSuccess();
+                        break;
+
+                    case Protocol.USER_LIST: // 방 참가자 목록 갱신 (USER_LIST|닉네임,점수;닉네임,점수)
+                        String userData = tokens.length > 1 ? tokens[1] : "";
+                        gui.updateRoomUsers(userData);
+                        break;
+
+                    case Protocol.HOST_CHANGE: // 방장 바뀜 알림
+                        if (tokens.length > 1) {
+                            gui.onHostChanged(tokens[1]);
+                        }
+                        break;
+
+                    case Protocol.START_OK: // 게임 시작
+                        gui.onGameStart();
+                        break;
+
+                    case Protocol.START_FAIL: // 시작 못할 때 (방장 아니거나 인원 부족)
+                        String startFail = tokens.length > 1 ? tokens[1] : "게임을 시작할 수 없습니다.";
+                        gui.onStartFail(startFail);
+                        break;
+
+                    case Protocol.SHOW_QUIZ: // 문제 출제 (SHOW_QUIZ|라운드|초성|설명)
+                        if (tokens.length >= 4) {
+                            gui.onShowQuiz(tokens[1], tokens[2], tokens[3]);
+                        }
+                        break;
+
+                    case Protocol.TIMER_TICK: // 남은 시간 1초씩 줄어들기
+                        if (tokens.length > 1) {
+                            gui.onTimerTick(tokens[1]);
+                        }
+                        break;
+
+                    case Protocol.HINT_OPEN: // 힌트 공개 (HINT_OPEN|단계|내용)
+                        if (tokens.length >= 3) {
+                            gui.onHintOpen(tokens[1], tokens[2]);
+                        }
+                        break;
+
+                    case Protocol.ANSWER_WRONG: // 내가 틀렸을 때
+                        if (tokens.length >= 3) {
+                            gui.onAnswerWrong(tokens[1], tokens[2]);
+                        }
+                        break;
+
+                    case Protocol.WRONG_BROADCAST: // 다른 사람 틀렸을 때
+                        if (tokens.length >= 3) {
+                            gui.onWrongBroadcast(tokens[1], tokens[2]);
+                        }
+                        break;
+
+                    case Protocol.ROUND_END: // 라운드 끝남 (ROUND_END|정답자|정답|점수)
+                        if (tokens.length >= 4) {
+                            gui.onRoundEnd(tokens[1], tokens[2], tokens[3]);
+                        }
+                        break;
+
+                    case Protocol.SCORE_SYNC: // 점수판 동기화
+                        String scoreData = tokens.length > 1 ? tokens[1] : "";
+                        gui.onScoreSync(scoreData);
+                        break;
+
+                    case Protocol.GAME_OVER: // 게임 최종 종료
+                        String finalData = tokens.length > 1 ? tokens[1] : "";
+                        gui.onGameOver(finalData);
+                        break;
+
+                    case Protocol.ERROR: // 서버 에러 메시지 오면 팝업 띄우기
+                        String errMsg = tokens.length > 1 ? tokens[1] : "알 수 없는 오류";
+                        gui.onServerError(errMsg);
                         break;
 
                     default:
