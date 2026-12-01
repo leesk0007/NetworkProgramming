@@ -1,5 +1,3 @@
-// 2331311 임동섭
-
 public class ServerProtocol {
 
 	public static final String SEP = "\\|";
@@ -43,13 +41,17 @@ public class ServerProtocol {
 	public static final String TYPING = "TYPING";
 	public static final String TYPING_SHARE = "TYPING_SHARE";
 	public static final String ERROR = "ERROR";
+	public static final String READY = "READY";
+	public static final String LOBBY_ROOM_ID = "0";
 
 	public static final int PORT = 54321;
 	public static final int MAX_USERS = 4;
 	public static final int MIN_START_USERS = 2;
 	public static final int TOTAL_ROUNDS = 5;
 	public static final int ROUND_SECONDS = 30;
-	public static final int HINT_INTERVAL = 10;
+	public static final int HINT1_TIME = 10;
+	public static final int HINT2_TIME = 20;
+	public static final int HINT3_TIME = 25;
 	public static final int SKIP_AFTER = 15;
 	public static final int NEXT_ROUND_WAIT = 3;
 	public static final int SCORE_CORRECT = 10;

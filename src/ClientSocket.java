@@ -186,6 +186,40 @@ public class ClientSocket {
                         gui.onGameOver(finalData);
                         break;
 
+                    case Protocol.SKIP_ENABLE: // 스킵 가능해짐
+                        gui.onSkipEnable();
+                        break;
+
+                    case Protocol.SKIP_FAIL: // 스킵 실패 (SKIP_FAIL|사유)
+                        String skipFail = tokens.length > 1 ? tokens[1] : "스킵할 수 없습니다.";
+                        gui.onSkipFail(skipFail);
+                        break;
+
+                    case Protocol.ITEM_APPLIED: // 아이템 사용됨 (ITEM_APPLIED|사용자|아이템|대상)
+                        if (tokens.length >= 4) {
+                            gui.onItemApplied(tokens[1], tokens[2], tokens[3]);
+                        }
+                        break;
+
+                    case Protocol.ITEM_FAIL: // 아이템 사용 실패 (ITEM_FAIL|사유)
+                        String itemFail = tokens.length > 1 ? tokens[1] : "아이템을 사용할 수 없습니다.";
+                        gui.onItemFail(itemFail);
+                        break;
+
+                    case Protocol.INPUT_LOCK: // 내 입력창 잠김 (INPUT_LOCK|잠금초)
+                        gui.onInputLock();
+                        break;
+
+                    case Protocol.INPUT_UNLOCK: // 내 입력창 풀림
+                        gui.onInputUnlock();
+                        break;
+
+                    case Protocol.TYPING_SHARE: // 다른 사람이 치는 중인 글자 (TYPING_SHARE|닉네임|글자)
+                        if (tokens.length >= 3) {
+                            gui.onTypingShare(tokens[1], tokens[2]);
+                        }
+                        break;
+
                     case Protocol.ERROR: // 서버 에러 메시지 오면 팝업 띄우기
                         String errMsg = tokens.length > 1 ? tokens[1] : "알 수 없는 오류";
                         gui.onServerError(errMsg);

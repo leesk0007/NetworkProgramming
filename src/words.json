@@ -2,201 +2,321 @@
 {
 "question": "일본의 대표 요리",
 "answer": "초밥",
-"chosung": "ㅊ ㅂ"
+"chosung": "ㅊ ㅂ",
+"hint1": "2글자의 음식",
+"hint2": "초 ㅂ",
+"hint3": "식초를 섞은 밥 위에 생선을 얹음"
 },
 {
 "question": "빨갛고 둥근 과일",
 "answer": "사과",
-"chosung": "ㅅ ㄱ"
+"chosung": "ㅅ ㄱ",
+"hint1": "2글자의 과일",
+"hint2": "사 ㄱ",
+"hint3": "백설공주가 먹고 잠든 과일"
 },
 {
 "question": "몸이나 손의 물기를 닦는 천",
 "answer": "수건",
-"chosung": "ㅅ ㄱ"
+"chosung": "ㅅ ㄱ",
+"hint1": "2글자의 생활용품",
+"hint2": "수 ㄱ",
+"hint3": "샤워 후에 꼭 필요한 물건"
 },
 {
 "question": "시간을 알려 주는 기계",
 "answer": "시계",
-"chosung": "ㅅ ㄱ"
+"chosung": "ㅅ ㄱ",
+"hint1": "2글자의 생활용품",
+"hint2": "시 ㄱ",
+"hint3": "손목에 차거나 벽에 거는 물건"
 },
 {
 "question": "주목할 만한 일",
 "answer": "사건",
-"chosung": "ㅅ ㄱ"
+"chosung": "ㅅ ㄱ",
+"hint1": "2글자의 명사",
+"hint2": "사 ㄱ",
+"hint3": "경찰이나 탐정이 해결하는 것"
 },
 {
 "question": "짠맛을 내는 하얀 조미료",
 "answer": "소금",
-"chosung": "ㅅ ㄱ"
+"chosung": "ㅅ ㄱ",
+"hint1": "2글자의 조미료",
+"hint2": "소 ㄱ",
+"hint3": "바닷물을 말려서 얻음"
 },
 {
 "question": "지구 표면의 대부분을 덮은 짠물",
 "answer": "바다",
-"chosung": "ㅂ ㄷ"
+"chosung": "ㅂ ㄷ",
+"hint1": "2글자의 자연",
+"hint2": "바 ㄷ",
+"hint3": "파도가 치고 물고기가 사는 곳"
 },
 {
 "question": "물체의 밑을 이루는 평평한 면",
 "answer": "바닥",
-"chosung": "ㅂ ㄷ"
+"chosung": "ㅂ ㄷ",
+"hint1": "2글자의 명사",
+"hint2": "바 ㄷ",
+"hint3": "방에서 발을 딛는 곳"
 },
 {
 "question": "땅 위로 높이 펼쳐진 공간",
 "answer": "하늘",
-"chosung": "ㅎ ㄴ"
+"chosung": "ㅎ ㄴ",
+"hint1": "2글자의 자연",
+"hint2": "하 ㄴ",
+"hint3": "구름과 해가 떠 있는 곳"
 },
 {
 "question": "학생을 가르치는 기관",
 "answer": "학교",
-"chosung": "ㅎ ㄱ"
+"chosung": "ㅎ ㄱ",
+"hint1": "2글자의 장소",
+"hint2": "학 ㄱ",
+"hint3": "선생님과 학생이 있는 곳"
 },
 {
 "question": "한반도에 있는 나라",
 "answer": "한국",
-"chosung": "ㅎ ㄱ"
+"chosung": "ㅎ ㄱ",
+"hint1": "2글자의 나라",
+"hint2": "한 ㄱ",
+"hint3": "수도는 서울"
 },
 {
 "question": "전자 회로로 계산하는 기계",
 "answer": "컴퓨터",
-"chosung": "ㅋ ㅍ ㅌ"
+"chosung": "ㅋ ㅍ ㅌ",
+"hint1": "3글자의 전자기기",
+"hint2": "컴 ㅍ ㅌ",
+"hint3": "본체와 모니터로 이루어짐"
 },
 {
 "question": "글자를 입력하는 장치",
 "answer": "키보드",
-"chosung": "ㅋ ㅂ ㄷ"
+"chosung": "ㅋ ㅂ ㄷ",
+"hint1": "3글자의 컴퓨터 장치",
+"hint2": "키 ㅂ ㄷ",
+"hint3": "자판이라고도 부름"
 },
 {
 "question": "화면의 커서를 움직이는 장치",
 "answer": "마우스",
-"chosung": "ㅁ ㅇ ㅅ"
+"chosung": "ㅁ ㅇ ㅅ",
+"hint1": "3글자의 컴퓨터 장치",
+"hint2": "마 ㅇ ㅅ",
+"hint3": "이름이 쥐를 뜻하는 영어 단어"
 },
 {
 "question": "화면을 보여 주는 장치",
 "answer": "모니터",
-"chosung": "ㅁ ㄴ ㅌ"
+"chosung": "ㅁ ㄴ ㅌ",
+"hint1": "3글자의 컴퓨터 장치",
+"hint2": "모 ㄴ ㅌ",
+"hint3": "컴퓨터 화면을 띄우는 장치"
 },
 {
 "question": "엔진으로 움직이는 탈것",
 "answer": "자동차",
-"chosung": "ㅈ ㄷ ㅊ"
+"chosung": "ㅈ ㄷ ㅊ",
+"hint1": "3글자의 탈것",
+"hint2": "자 ㄷ ㅊ",
+"hint3": "도로 위를 달리는 바퀴 넷 달린 탈것"
 },
 {
 "question": "페달을 밟아 움직이는 두 바퀴 탈것",
 "answer": "자전거",
-"chosung": "ㅈ ㅈ ㄱ"
+"chosung": "ㅈ ㅈ ㄱ",
+"hint1": "3글자의 탈것",
+"hint2": "자 ㅈ ㄱ",
+"hint3": "두 발로 페달을 굴림"
 },
 {
 "question": "하늘을 나는 탈것",
 "answer": "비행기",
-"chosung": "ㅂ ㅎ ㄱ"
+"chosung": "ㅂ ㅎ ㄱ",
+"hint1": "3글자의 탈것",
+"hint2": "비 ㅎ ㄱ",
+"hint3": "공항에서 타고 내림"
 },
 {
 "question": "땅속을 달리는 전철",
 "answer": "지하철",
-"chosung": "ㅈ ㅎ ㅊ"
+"chosung": "ㅈ ㅎ ㅊ",
+"hint1": "3글자의 탈것",
+"hint2": "지 ㅎ ㅊ",
+"hint3": "역마다 서는 도시의 전철"
 },
 {
 "question": "책을 모아 두고 보게 하는 곳",
 "answer": "도서관",
-"chosung": "ㄷ ㅅ ㄱ"
+"chosung": "ㄷ ㅅ ㄱ",
+"hint1": "3글자의 장소",
+"hint2": "도 ㅅ ㄱ",
+"hint3": "조용히 책을 빌려 읽는 곳"
 },
 {
 "question": "환자를 치료하는 곳",
 "answer": "병원",
-"chosung": "ㅂ ㅇ"
+"chosung": "ㅂ ㅇ",
+"hint1": "2글자의 장소",
+"hint2": "병 ㅇ",
+"hint3": "의사와 간호사가 일하는 곳"
 },
 {
 "question": "비를 막는 도구",
 "answer": "우산",
-"chosung": "ㅇ ㅅ"
+"chosung": "ㅇ ㅅ",
+"hint1": "2글자의 생활용품",
+"hint2": "우 ㅅ",
+"hint3": "비 오는 날 펼쳐서 씀"
 },
 {
 "question": "소의 젖",
 "answer": "우유",
-"chosung": "ㅇ ㅇ"
+"chosung": "ㅇ ㅇ",
+"hint1": "2글자의 음료",
+"hint2": "우 ㅇ",
+"hint3": "하얀색 음료"
 },
 {
 "question": "시력을 돕기 위해 눈에 쓰는 물건",
 "answer": "안경",
-"chosung": "ㅇ ㄱ"
+"chosung": "ㅇ ㄱ",
+"hint1": "2글자의 생활용품",
+"hint2": "안 ㄱ",
+"hint3": "렌즈와 안경테로 이루어짐"
 },
 {
 "question": "흑연으로 글씨를 쓰는 필기구",
 "answer": "연필",
-"chosung": "ㅇ ㅍ"
+"chosung": "ㅇ ㅍ",
+"hint1": "2글자의 문구",
+"hint2": "연 ㅍ",
+"hint3": "지우개로 지울 수 있는 필기구"
 },
 {
 "question": "물건을 넣어 들고 다니는 도구",
 "answer": "가방",
-"chosung": "ㄱ ㅂ"
+"chosung": "ㄱ ㅂ",
+"hint1": "2글자의 생활용품",
+"hint2": "가 ㅂ",
+"hint3": "학생이 책을 넣어 메고 다님"
 },
 {
 "question": "모습을 비추어 보는 물건",
 "answer": "거울",
-"chosung": "ㄱ ㅇ"
+"chosung": "ㄱ ㅇ",
+"hint1": "2글자의 생활용품",
+"hint2": "거 ㅇ",
+"hint3": "내 얼굴을 볼 수 있는 물건"
 },
 {
 "question": "음식을 차갑게 보관하는 기계",
 "answer": "냉장고",
-"chosung": "ㄴ ㅈ ㄱ"
+"chosung": "ㄴ ㅈ ㄱ",
+"hint1": "3글자의 가전제품",
+"hint2": "냉 ㅈ ㄱ",
+"hint3": "부엌에 있는 차가운 상자"
 },
 {
 "question": "배추를 소금에 절여 양념한 음식",
 "answer": "김치",
-"chosung": "ㄱ ㅊ"
+"chosung": "ㄱ ㅊ",
+"hint1": "2글자의 음식",
+"hint2": "김 ㅊ",
+"hint3": "한국의 대표 반찬"
 },
 {
 "question": "야옹 하고 우는 동물",
 "answer": "고양이",
-"chosung": "ㄱ ㅇ ㅇ"
+"chosung": "ㄱ ㅇ ㅇ",
+"hint1": "3글자의 동물",
+"hint2": "고 ㅇ ㅇ",
+"hint3": "야옹 하고 우는 반려동물"
 },
 {
 "question": "개의 새끼",
 "answer": "강아지",
-"chosung": "ㄱ ㅇ ㅈ"
+"chosung": "ㄱ ㅇ ㅈ",
+"hint1": "3글자의 동물",
+"hint2": "강 ㅇ ㅈ",
+"hint3": "멍멍 하고 짖는 반려동물"
 },
 {
 "question": "줄무늬가 있는 큰 고양잇과 동물",
 "answer": "호랑이",
-"chosung": "ㅎ ㄹ ㅇ"
+"chosung": "ㅎ ㄹ ㅇ",
+"hint1": "3글자의 동물",
+"hint2": "호 ㄹ ㅇ",
+"hint3": "줄무늬가 있는 맹수"
 },
 {
 "question": "줄기와 가지가 있는 식물",
 "answer": "나무",
-"chosung": "ㄴ ㅁ"
+"chosung": "ㄴ ㅁ",
+"hint1": "2글자의 식물",
+"hint2": "나 ㅁ",
+"hint3": "숲을 이루는 식물"
 },
 {
 "question": "날짜를 적어 놓은 것",
 "answer": "달력",
-"chosung": "ㄷ ㄹ"
+"chosung": "ㄷ ㄹ",
+"hint1": "2글자의 생활용품",
+"hint2": "달 ㄹ",
+"hint3": "한 장씩 넘기며 날짜를 봄"
 },
 {
 "question": "상대에게 전하는 글",
 "answer": "편지",
-"chosung": "ㅍ ㅈ"
+"chosung": "ㅍ ㅈ",
+"hint1": "2글자의 명사",
+"hint2": "편 ㅈ",
+"hint3": "봉투에 넣어 우체통에 넣음"
 },
 {
 "question": "공을 발로 차서 골에 넣는 운동",
 "answer": "축구",
-"chosung": "ㅊ ㄱ"
+"chosung": "ㅊ ㄱ",
+"hint1": "2글자의 운동",
+"hint2": "축 ㄱ",
+"hint3": "11명이 한 팀으로 뜀"
 },
 {
 "question": "방망이로 공을 치는 운동",
 "answer": "야구",
-"chosung": "ㅇ ㄱ"
+"chosung": "ㅇ ㄱ",
+"hint1": "2글자의 운동",
+"hint2": "야 ㄱ",
+"hint3": "투수와 타자가 대결함"
 },
 {
 "question": "공을 바스켓에 넣는 운동",
 "answer": "농구",
-"chosung": "ㄴ ㄱ"
+"chosung": "ㄴ ㄱ",
+"hint1": "2글자의 운동",
+"hint2": "농 ㄱ",
+"hint3": "공을 튀기며 골대에 던짐"
 },
 {
 "question": "닭을 튀긴 음식",
 "answer": "치킨",
-"chosung": "ㅊ ㅋ"
+"chosung": "ㅊ ㅋ",
+"hint1": "2글자의 음식",
+"hint2": "치 ㅋ",
+"hint3": "맥주와 함께 먹는 튀긴 닭"
 },
 {
 "question": "물건을 보관하는 건물",
 "answer": "창고",
-"chosung": "ㅊ ㄱ"
+"chosung": "ㅊ ㄱ",
+"hint1": "2글자의 장소",
+"hint2": "창 ㄱ",
+"hint3": "짐을 쌓아 두는 곳"
 }
 ]
