@@ -1289,6 +1289,10 @@ public class ClientGUI extends JFrame {
     }
 
     public void onItemFail(String reason) {
+        // 상대가 나가서 대상이 없어진 경우엔 아이템 안 쓴 거라 다시 쓸 수 있게
+        if (reason.equals("잘못된 대상") && isGamePlaying) {
+            banItemBtn.setEnabled(true);
+        }
         JOptionPane.showMessageDialog(this, reason);
     }
 

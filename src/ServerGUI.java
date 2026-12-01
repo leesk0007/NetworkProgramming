@@ -411,6 +411,12 @@ public class ServerGUI extends JFrame {
 		}
 	}
 
+	// 새 방 번호 만들기
+	private synchronized int nextRoomId() {
+		roomCount++;
+		return roomCount;
+	}
+
 	// 방 번호로 방 찾기
 	private Room findRoom(int id) {
 		Vector<Room> list = new Vector<Room>(rooms);
@@ -575,6 +581,24 @@ public class ServerGUI extends JFrame {
 			} else {
 				printDisplay("[" + id + "번 방] 시간 초과, 정답: " + answer);
 			}
+		}
+
+		// 방 입장 처리
+		synchronized String addUser(ClientHandler c, String pw) {
+			if (!rooms.contains(this)) {
+				return "없는 방";
+			}
+			if (playing) {
+				return "게임 중";
+			}
+			if (members.size() >= ServerProtocol.MAX_USERS) {
+				return "정원 초과";
+			}
+			if (!password.equals("") && !password.equals(pw)) {
+				return "비밀번호 불일치";
+			}
+			members.add(c);
+			return "";
 		}
 
 		// 방 퇴장 처리
@@ -866,8 +890,7 @@ public class ServerGUI extends JFrame {
 				password = msg[2];
 			}
 
-			roomCount++;
-			Room r = new Room(roomCount, msg[1], this);
+			Room r = new Room(nextRoomId(), msg[1], this);
 			r.password = password;
 			r.members.add(this);
 			rooms.add(r);
@@ -902,23 +925,19 @@ public class ServerGUI extends JFrame {
 				sendMessage(ServerProtocol.ROOM_FAIL + "|없는 방");
 				return;
 			}
-			if (r.playing) {
-				sendMessage(ServerProtocol.ROOM_FAIL + "|게임 중");
-				return;
+			String pw = "";
+			if (msg.length >= 3) {
+				pw = msg[2];
 			}
-			if (r.members.size() >= ServerProtocol.MAX_USERS) {
-				sendMessage(ServerProtocol.ROOM_FAIL + "|정원 초과");
-				return;
-			}
-			if (!r.password.equals("")) {
-				if (msg.length < 3 || !msg[2].equals(r.password)) {
-					sendMessage(ServerProtocol.ROOM_FAIL + "|비밀번호 불일치");
+			String reason = r.addUser(this, pw);
+			if (!reason.equals("")) {
+				sendMessage(ServerProtocol.ROOM_FAIL + "|" + reason);
+				if (reason.equals("비밀번호 불일치")) {
 					printDisplay("[" + r.id + "번 방] " + uid + " 비밀번호 불일치");
-					return;
 				}
+				return;
 			}
 
-			r.members.add(this);
 			room = r;
 			ready = false;
 
