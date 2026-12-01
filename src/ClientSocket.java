@@ -1,6 +1,7 @@
 import javax.swing.SwingUtilities;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
+import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.net.Socket;
 
@@ -26,7 +27,8 @@ public class ClientSocket {
         try {
             socket = new Socket(serverIp, serverPort);
             in = new BufferedReader(new InputStreamReader(socket.getInputStream(), "UTF-8"));
-            out = new PrintWriter(socket.getOutputStream(), true);
+            // 출력도 UTF-8 맞춰줘야 한글 안깨짐
+            out = new PrintWriter(new OutputStreamWriter(socket.getOutputStream(), "UTF-8"), true);
             isRunning = true;
 
             // 서버 메시지를 계속 받을 수 있는 백그라운드 스레드
