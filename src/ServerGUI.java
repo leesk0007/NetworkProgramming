@@ -1,6 +1,7 @@
 // 2331311 임동섭
 
 import java.awt.BorderLayout;
+import java.awt.FlowLayout;
 import java.awt.GridLayout;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
@@ -16,14 +17,20 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.SocketException;
 import java.net.UnknownHostException;
+import java.text.SimpleDateFormat;
+import java.util.Date;
 import java.util.Random;
 import java.util.Vector;
 
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
+import javax.swing.JComboBox;
 import javax.swing.JFrame;
+import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
+import javax.swing.SwingUtilities;
 
 public class ServerGUI extends JFrame {
 
@@ -41,6 +48,22 @@ public class ServerGUI extends JFrame {
 
 	private JTextArea t_display;
 	private JButton b_connect, b_disconnect, b_exit;
+	private JComboBox<String> roomFilterBox;
+	private JCheckBox showChatCheck;
+	private Vector<LogEntry> logHistory = new Vector<LogEntry>();
+
+	// 로그 한 줄 정보
+	private class LogEntry {
+		String text;
+		String roomTag;
+		boolean isChat;
+
+		LogEntry(String text, String roomTag, boolean isChat) {
+			this.text = text;
+			this.roomTag = roomTag;
+			this.isChat = isChat;
+		}
+	}
 
 	// 서버 창 생성
 	public ServerGUI(int port) {
@@ -60,8 +83,37 @@ public class ServerGUI extends JFrame {
 
 	// 화면 구성
 	private void buildGUI() {
+		add(createFilterPanel(), BorderLayout.NORTH);
 		add(createDisplayPanel(), BorderLayout.CENTER);
 		add(createControlPanel(), BorderLayout.SOUTH);
+	}
+
+	// 상단 로그 필터 바
+	private JPanel createFilterPanel() {
+		JPanel p = new JPanel(new FlowLayout(FlowLayout.LEFT));
+
+		roomFilterBox = new JComboBox<String>();
+		roomFilterBox.addItem("전체");
+		roomFilterBox.addActionListener(new ActionListener() {
+			@Override
+			public void actionPerformed(ActionEvent e) {
+				refreshDisplay();
+			}
+		});
+
+		showChatCheck = new JCheckBox("채팅 로그 보기", false);
+		showChatCheck.addActionListener(new ActionListener() {
+			@Override
+			public void actionPerformed(ActionEvent e) {
+				refreshDisplay();
+			}
+		});
+
+		p.add(new JLabel("방 필터:"));
+		p.add(roomFilterBox);
+		p.add(showChatCheck);
+
+		return p;
 	}
 
 	// 로그 출력창 생성
@@ -179,10 +231,86 @@ public class ServerGUI extends JFrame {
 		}
 	}
 
-	// 로그 출력
+	// 로그 출력 (시간 붙여서 저장 및 필터 출력)
 	private void printDisplay(String msg) {
-		t_display.append(msg + "\n");
+		addLog(msg, false);
+	}
+
+	// 채팅 로그 출력 (토글 켜졌을 때만 보임)
+	private void printChat(String msg) {
+		addLog(msg, true);
+	}
+
+	private void addLog(String msg, boolean isChat) {
+		String time = new SimpleDateFormat("HH:mm:ss.SSS").format(new Date());
+		final LogEntry entry = new LogEntry("[" + time + "] " + msg, extractRoomTag(msg), isChat);
+		logHistory.add(entry);
+
+		SwingUtilities.invokeLater(new Runnable() {
+			@Override
+			public void run() {
+				if (shouldShow(entry)) {
+					t_display.append(entry.text + "\n");
+					t_display.setCaretPosition(t_display.getDocument().getLength());
+				}
+			}
+		});
+	}
+
+	// 메시지에서 "[N번 방]" 부분 뽑아내기
+	private String extractRoomTag(String msg) {
+		int start = msg.indexOf("[");
+		int end = msg.indexOf("번 방]", start);
+		if (start != -1 && end != -1) {
+			return msg.substring(start + 1, end + 3);
+		}
+		return "";
+	}
+
+	// 현재 필터 조건에 맞는지 체크
+	private boolean shouldShow(LogEntry entry) {
+		if (entry.isChat && !showChatCheck.isSelected()) {
+			return false;
+		}
+		String selected = (String) roomFilterBox.getSelectedItem();
+		if (selected == null || selected.equals("전체")) {
+			return true;
+		}
+		return selected.equals(entry.roomTag);
+	}
+
+	// 필터 바뀔 때 로그창 다시 그리기
+	private void refreshDisplay() {
+		t_display.setText("");
+		Vector<LogEntry> copy = new Vector<LogEntry>(logHistory);
+		for (LogEntry entry : copy) {
+			if (shouldShow(entry)) {
+				t_display.append(entry.text + "\n");
+			}
+		}
 		t_display.setCaretPosition(t_display.getDocument().getLength());
+	}
+
+	// 방 필터 목록에 방 추가/삭제
+	private void addRoomFilter(final String roomTag) {
+		SwingUtilities.invokeLater(new Runnable() {
+			@Override
+			public void run() {
+				roomFilterBox.addItem(roomTag);
+			}
+		});
+	}
+
+	private void removeRoomFilter(final String roomTag) {
+		SwingUtilities.invokeLater(new Runnable() {
+			@Override
+			public void run() {
+				if (roomTag.equals(roomFilterBox.getSelectedItem())) {
+					roomFilterBox.setSelectedItem("전체");
+				}
+				roomFilterBox.removeItem(roomTag);
+			}
+		});
 	}
 
 	// 문제 파일 읽기
@@ -427,6 +555,7 @@ public class ServerGUI extends JFrame {
 			if (members.size() == 0) {
 				stop();
 				rooms.removeElement(this);
+				removeRoomFilter(id + "번 방");
 				printDisplay("방 삭제: [" + id + "번 방] " + title);
 			} else {
 				if (host == c) {
@@ -599,7 +728,7 @@ public class ServerGUI extends JFrame {
 								sendMessage(ServerProtocol.ERROR + "|필드 부족");
 							} else {
 								room.broadcasting(ServerProtocol.CHAT + "|" + uid + "|" + msg[2]);
-								printDisplay("[" + room.id + "번 방] " + uid + ": " + msg[2]);
+								printChat("[" + room.id + "번 방] [채팅] " + uid + ": " + msg[2]);
 							}
 						}
 					} else if (msg[0].equals(ServerProtocol.USE_ITEM)) {
@@ -701,6 +830,7 @@ public class ServerGUI extends JFrame {
 			sendMessage(ServerProtocol.ROOM_OK + "|" + r.id + "|" + r.title);
 			r.broadcasting(r.getUserList());
 			sendRoomList();
+			addRoomFilter(r.id + "번 방");
 			printDisplay("방 생성: [" + r.id + "번 방] " + r.title + " (방장: " + uid + ")");
 		}
 

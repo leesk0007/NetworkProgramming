@@ -31,6 +31,9 @@ public class ClientGUI extends JFrame {
     private String currentHost = "";
     private boolean isGamePlaying = false;
     private boolean isRoundActive = false;
+    private int currentRound = 0;
+    private Timer nextRoundTimer;
+    private int nextRoundWaitSec = 0;
 
     // 대기실 컴포넌트
     private JLabel lobbyUserLabel;
@@ -344,11 +347,11 @@ public class ClientGUI extends JFrame {
     }
 
     // ===============================
-    // 방 만들기 모달 창 (방제, 비밀번호, 방 생성 - 총 3개)
+    // 방 만들기 모달 창 (방 제목만 입력받음)
     // ===============================
     private void openCreateRoomDialog() {
         JDialog dialog = new JDialog(this, "방 만들기", true);
-        dialog.setSize(380, 220);
+        dialog.setSize(360, 165);
         dialog.setLocationRelativeTo(this);
         dialog.setLayout(new GridBagLayout());
         dialog.getContentPane().setBackground(new Color(220, 220, 220));
@@ -359,18 +362,11 @@ public class ClientGUI extends JFrame {
 
         JLabel titleLabel = new JLabel("방 제목");
         JTextField titleField = new JTextField(15);
-        JLabel pwLabel = new JLabel("비밀번호");
-        JPasswordField pwField = new JPasswordField(15);
 
         gbc.gridx = 0; gbc.gridy = 0;
         dialog.add(titleLabel, gbc);
         gbc.gridx = 1; gbc.gridy = 0;
         dialog.add(titleField, gbc);
-
-        gbc.gridx = 0; gbc.gridy = 1;
-        dialog.add(pwLabel, gbc);
-        gbc.gridx = 1; gbc.gridy = 1;
-        dialog.add(pwField, gbc);
 
         JPanel btnPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 15, 0));
         btnPanel.setOpaque(false);
@@ -390,8 +386,15 @@ public class ClientGUI extends JFrame {
                     return;
                 }
                 dialog.dispose();
-                // 나중에 프로토콜에 비밀번호 추가하기
                 clientSocket.sendMessage(Protocol.build(Protocol.CREATE_ROOM, roomTitle));
+            }
+        });
+
+        // 방 제목 입력하고 엔터 치면 바로 생성되도록
+        titleField.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                createBtn.doClick();
             }
         });
 
@@ -405,9 +408,9 @@ public class ClientGUI extends JFrame {
         btnPanel.add(createBtn);
         btnPanel.add(cancelBtn);
 
-        gbc.gridx = 0; gbc.gridy = 2;
+        gbc.gridx = 0; gbc.gridy = 1;
         gbc.gridwidth = 2;
-        gbc.insets = new Insets(15, 10, 10, 10);
+        gbc.insets = new Insets(10, 10, 10, 10);
         dialog.add(btnPanel, gbc);
 
         dialog.setVisible(true);
@@ -852,7 +855,9 @@ public class ClientGUI extends JFrame {
         currentRoomId = roomId;
         currentRoomTitle = roomTitle;
         currentHost = "";
+        currentRound = 0;
         isGamePlaying = false;
+        stopNextRoundTimer();
         setRoundInputMode(false);
 
         roomInfoLabel.setText("[" + roomId + "] " + roomTitle);
@@ -863,6 +868,7 @@ public class ClientGUI extends JFrame {
         hintLabel.setText("힌트: 문제 시작 후 일정 시간이 지나면 공개됩니다.");
         roomInputField.setText("");
         roomInputField.setEnabled(true);
+        startBtn.setText("게임 시작");
         startBtn.setEnabled(false);
         skipBtn.setEnabled(false);
         banItemBtn.setEnabled(false);
@@ -882,7 +888,9 @@ public class ClientGUI extends JFrame {
         currentRoomId = "";
         currentRoomTitle = "";
         currentHost = "";
+        currentRound = 0;
         isGamePlaying = false;
+        stopNextRoundTimer();
         setRoundInputMode(false);
         for (int i = 0; i < 4; i++) {
             userCards[i].clearUser();
@@ -921,8 +929,7 @@ public class ClientGUI extends JFrame {
             userCards[i].clearUser();
         }
 
-        // 방장만 게임 시작 버튼 누를 수 있게 처리
-        startBtn.setEnabled(!isGamePlaying && myNickname.equals(currentHost));
+        updateStartButtonState();
     }
 
     public void onHostChanged(String newHost) {
@@ -934,7 +941,48 @@ public class ClientGUI extends JFrame {
                 userCards[i].nameLabel.setText((name.equals(currentHost) ? "[방장] " : "") + name);
             }
         }
-        startBtn.setEnabled(!isGamePlaying && myNickname.equals(currentHost));
+        updateStartButtonState();
+    }
+
+    // 방장은 게임 시작 버튼, 참가자는 대기 문구로 구분해서 보여줌
+    private void updateStartButtonState() {
+        boolean isHost = myNickname.equals(currentHost);
+        if (isHost) {
+            startBtn.setText("게임 시작");
+            startBtn.setEnabled(!isGamePlaying);
+        } else {
+            startBtn.setText("방장 시작 대기");
+            startBtn.setEnabled(false);
+        }
+    }
+
+    private void stopNextRoundTimer() {
+        if (nextRoundTimer != null && nextRoundTimer.isRunning()) {
+            nextRoundTimer.stop();
+        }
+    }
+
+    // 다음 라운드 시작 전 카운트다운 표시 (서버 대기시간 3초에 맞춤)
+    private void startNextRoundCountdown(final String baseMsg) {
+        stopNextRoundTimer();
+        nextRoundWaitSec = 3;
+        timerLabel.setText("다음 " + nextRoundWaitSec + "초");
+        quizQuestionLabel.setText(baseMsg + " (" + nextRoundWaitSec + "초 후 다음 라운드)");
+
+        nextRoundTimer = new Timer(1000, new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                nextRoundWaitSec--;
+                if (nextRoundWaitSec > 0) {
+                    timerLabel.setText("다음 " + nextRoundWaitSec + "초");
+                    quizQuestionLabel.setText(baseMsg + " (" + nextRoundWaitSec + "초 후 다음 라운드)");
+                } else {
+                    stopNextRoundTimer();
+                    timerLabel.setText("0초");
+                }
+            }
+        });
+        nextRoundTimer.start();
     }
 
     public void onServerError(String reason) {
@@ -943,6 +991,8 @@ public class ClientGUI extends JFrame {
 
     public void onGameStart() {
         isGamePlaying = true;
+        currentRound = 0;
+        stopNextRoundTimer();
         setRoundInputMode(false);
         startBtn.setEnabled(false);
         skipBtn.setEnabled(false);
@@ -965,6 +1015,13 @@ public class ClientGUI extends JFrame {
     }
 
     public void onShowQuiz(String round, String chosung, String question) {
+        stopNextRoundTimer();
+        try {
+            currentRound = Integer.parseInt(round);
+        } catch (NumberFormatException ignored) {
+            currentRound++;
+        }
+
         // 문제 나오는 동안에는 채팅창이 정답 입력창으로 바뀜
         setRoundInputMode(true);
         roundLabel.setText(round + " / 5 라운드");
@@ -998,11 +1055,18 @@ public class ClientGUI extends JFrame {
         skipBtn.setEnabled(false);
         chosungLabel.setText(answer);
 
+        String baseMsg;
         if ("-".equals(winner)) {
-            quizQuestionLabel.setText("아쉽네요! 정답은 [" + answer + "] 입니다.");
+            baseMsg = "아쉽네요! 정답은 [" + answer + "] 입니다.";
         } else {
-            quizQuestionLabel.setText(winner + "님 정답! (+" + point + "점) 다음 문제 준비중...");
+            baseMsg = winner + "님 정답! (+" + point + "점)";
             showUserBubble(winner, "CORRECT", answer + " (+" + point + "점)");
+        }
+
+        if (currentRound < 5) {
+            startNextRoundCountdown(baseMsg);
+        } else {
+            quizQuestionLabel.setText(baseMsg + " 잠시 후 최종 결과가 나옵니다...");
         }
     }
 
@@ -1021,6 +1085,42 @@ public class ClientGUI extends JFrame {
                 }
             }
         }
+    }
+
+    public void onGameOver(String scoreData) {
+        stopNextRoundTimer();
+        isGamePlaying = false;
+        currentRound = 0;
+        setRoundInputMode(false);
+
+        roundLabel.setText("대기중");
+        timerLabel.setText("0초");
+        quizQuestionLabel.setText("게임이 종료되었습니다! 방장이 다시 시작할 수 있습니다.");
+        chosungLabel.setText("게임 종료");
+        hintLabel.setText("힌트: 문제 시작 후 일정 시간이 지나면 공개됩니다.");
+        skipBtn.setEnabled(false);
+        banItemBtn.setEnabled(false);
+        doubleItemBtn.setEnabled(false);
+
+        for (int i = 0; i < 4; i++) {
+            if (!userCards[i].getUserName().isEmpty()) {
+                userCards[i].setStatusText("READY");
+            }
+        }
+        updateStartButtonState();
+
+        // 최종 순위 정리해서 결과 팝업 띄우기
+        String resultText = "최종 순위\n\n";
+        if (scoreData != null && !scoreData.trim().isEmpty()) {
+            String[] users = scoreData.split(Protocol.LIST_DELIM);
+            for (int i = 0; i < users.length; i++) {
+                String[] info = users[i].split(Protocol.ITEM_DELIM);
+                if (info.length >= 2) {
+                    resultText = resultText + (i + 1) + "등: " + info[0] + " (" + info[1] + "점)\n";
+                }
+            }
+        }
+        JOptionPane.showMessageDialog(this, resultText, "게임 종료", JOptionPane.INFORMATION_MESSAGE);
     }
 
     // ===============================

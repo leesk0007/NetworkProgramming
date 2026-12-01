@@ -181,6 +181,11 @@ public class ClientSocket {
                         gui.onScoreSync(scoreData);
                         break;
 
+                    case Protocol.GAME_OVER: // 게임 최종 종료
+                        String finalData = tokens.length > 1 ? tokens[1] : "";
+                        gui.onGameOver(finalData);
+                        break;
+
                     case Protocol.ERROR: // 서버 에러 메시지 오면 팝업 띄우기
                         String errMsg = tokens.length > 1 ? tokens[1] : "알 수 없는 오류";
                         gui.onServerError(errMsg);
