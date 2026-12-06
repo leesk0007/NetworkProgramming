@@ -32,6 +32,7 @@ public final class Protocol {
     public static final String LEAVE_OK = "LEAVE_OK"; // 서 -> 클: LEAVE_OK
     public static final String USER_LIST = "USER_LIST"; // 서 -> 클: USER_LIST|닉네임,점수;닉네임,점수
     public static final String HOST_CHANGE = "HOST_CHANGE"; // 서 -> 클: HOST_CHANGE|새방장닉네임
+    public static final String READY = "READY"; // 클 -> 서: READY|방번호
 
     // 3. 퀴즈
     public static final String GAME_START = "GAME_START"; // 클 -> 서: GAME_START|방번호

@@ -31,6 +31,7 @@ public class ClientGUI extends JFrame {
     private String currentHost = "";
     private boolean isGamePlaying = false;
     private boolean isRoundActive = false;
+    private boolean isReady = false;
     private int currentRound = 0;
     private Timer nextRoundTimer;
     private int nextRoundWaitSec = 0;
@@ -575,8 +576,13 @@ public class ClientGUI extends JFrame {
         startBtn.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
-                if (!currentRoomId.isEmpty()) {
+                if (currentRoomId.isEmpty()) {
+                    return;
+                }
+                if (myNickname.equals(currentHost)) {
                     clientSocket.sendMessage(Protocol.build(Protocol.GAME_START, currentRoomId));
+                } else {
+                    clientSocket.sendMessage(Protocol.build(Protocol.READY, currentRoomId));
                 }
             }
         });
@@ -692,19 +698,27 @@ public class ClientGUI extends JFrame {
             return userName;
         }
 
-        public void setUser(String name, String score, boolean isHost) {
+        public void setUser(String name, String score, String state) {
             // 다른 사람으로 자리 바뀐 경우에만 말풍선 지움 (점수만 바뀔 땐 말풍선 유지)
             if (!this.userName.equals(name)) {
                 bubbleLabel.setVisible(false);
                 bubbleTimer.stop();
             }
             this.userName = name;
+            Boolean isHost = "HOST".equals(state);
             String hostMark = isHost ? "[방장] " : "";
             nameLabel.setText(hostMark + name);
             scoreLabel.setText(score + "점");
             iconPanel.setOccupied(true);
+
             if (!isGamePlaying) {
-                statusLabel.setText("READY");
+                if (isHost) {
+                    statusLabel.setText("방장");
+                } else if ("READY".equals(state)) {
+                    statusLabel.setText("READY");
+                } else {
+                    statusLabel.setText("대기중");
+                }
             }
         }
 
@@ -857,6 +871,7 @@ public class ClientGUI extends JFrame {
         currentHost = "";
         currentRound = 0;
         isGamePlaying = false;
+        isReady = false;
         stopNextRoundTimer();
         setRoundInputMode(false);
 
@@ -890,6 +905,7 @@ public class ClientGUI extends JFrame {
         currentHost = "";
         currentRound = 0;
         isGamePlaying = false;
+        isReady = false;
         stopNextRoundTimer();
         setRoundInputMode(false);
         for (int i = 0; i < 4; i++) {
@@ -914,16 +930,21 @@ public class ClientGUI extends JFrame {
             if (info.length >= 2) {
                 String name = info[0];
                 String score = info[1];
-
+                // 서버에서 state를 보내주면 그걸 쓰고 없으며녀 0번째를 방장으로 간주
+                String state = info.length >= 3 ? info[2] : (i == 0 ? "HOST" : "WAIT");
                 // 서버에서 0번째 사람이 방장이니까 일단 넣어줌
-                if (i == 0 && currentHost.isEmpty()) {
+                if ("HOST".equals(state)) {
                     currentHost = name;
                 }
+                if (name.equals(myNickname)) {
+                    isReady = "READY".equals(state);
+                }
 
-                userCards[count].setUser(name, score, name.equals(currentHost));
+                userCards[count].setUser(name, score, state);
                 count++;
             }
         }
+
         // 남은 빈 칸만 비워주기
         for (int i = count; i < 4; i++) {
             userCards[i].clearUser();
@@ -944,15 +965,16 @@ public class ClientGUI extends JFrame {
         updateStartButtonState();
     }
 
-    // 방장은 게임 시작 버튼, 참가자는 대기 문구로 구분해서 보여줌
+    // 방장은 게임 시작 버튼, 참가자는 준비 / 준비 해제 버튼으로 보여줌
     private void updateStartButtonState() {
         boolean isHost = myNickname.equals(currentHost);
         if (isHost) {
+            isReady = false;
             startBtn.setText("게임 시작");
             startBtn.setEnabled(!isGamePlaying);
         } else {
-            startBtn.setText("방장 시작 대기");
-            startBtn.setEnabled(false);
+            startBtn.setText(isReady ? "준비 해제" : "준비");
+            startBtn.setEnabled(!isGamePlaying);
         }
     }
 
@@ -991,6 +1013,7 @@ public class ClientGUI extends JFrame {
 
     public void onGameStart() {
         isGamePlaying = true;
+        isReady = false;
         currentRound = 0;
         stopNextRoundTimer();
         setRoundInputMode(false);
@@ -1090,6 +1113,7 @@ public class ClientGUI extends JFrame {
     public void onGameOver(String scoreData) {
         stopNextRoundTimer();
         isGamePlaying = false;
+        isReady = false;
         currentRound = 0;
         setRoundInputMode(false);
 
@@ -1103,8 +1127,9 @@ public class ClientGUI extends JFrame {
         doubleItemBtn.setEnabled(false);
 
         for (int i = 0; i < 4; i++) {
-            if (!userCards[i].getUserName().isEmpty()) {
-                userCards[i].setStatusText("READY");
+            String name = userCards[i].getUserName();
+            if (!name.isEmpty()) {
+                userCards[i].setStatusText(name.equals(currentHost) ? "방장" : "대기중");
             }
         }
         updateStartButtonState();
