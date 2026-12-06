@@ -30,7 +30,7 @@ public final class Protocol {
     public static final String ROOM_FAIL = "ROOM_FAIL"; // 서 -> 클: ROOM_FAIL|실패사유
     public static final String LEAVE_ROOM = "LEAVE_ROOM"; // 클 -> 서: LEAVE_ROOM|방번호
     public static final String LEAVE_OK = "LEAVE_OK"; // 서 -> 클: LEAVE_OK
-    public static final String USER_LIST = "USER_LIST"; // 서 -> 클: USER_LIST|닉네임,점수;닉네임,점수
+    public static final String USER_LIST = "USER_LIST"; // 서 -> 클: USER_LIST|닉네임,점수,상태;닉네임,점수,상태
     public static final String HOST_CHANGE = "HOST_CHANGE"; // 서 -> 클: HOST_CHANGE|새방장닉네임
     public static final String READY = "READY"; // 클 -> 서: READY|방번호
 

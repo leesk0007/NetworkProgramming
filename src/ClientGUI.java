@@ -927,12 +927,11 @@ public class ClientGUI extends JFrame {
         int count = 0;
         for (int i = 0; i < users.length && i < 4; i++) {
             String[] info = users[i].split(Protocol.ITEM_DELIM);
-            if (info.length >= 2) {
+            if (info.length >= 3) {
                 String name = info[0];
                 String score = info[1];
-                // 서버에서 state를 보내주면 그걸 쓰고 없으며녀 0번째를 방장으로 간주
-                String state = info.length >= 3 ? info[2] : (i == 0 ? "HOST" : "WAIT");
-                // 서버에서 0번째 사람이 방장이니까 일단 넣어줌
+                String state = info[2];
+
                 if ("HOST".equals(state)) {
                     currentHost = name;
                 }
