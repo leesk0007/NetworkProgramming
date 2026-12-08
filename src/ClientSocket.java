@@ -57,24 +57,37 @@ public class ClientSocket {
 
     // 서버 메세지 받기 위해서 대기시킴
     private void listen() {
+        boolean unexpectedDisconnect = false;
         try {
             String line;
             while (isRunning && (line = in.readLine()) != null) {
                 System.out.println("[서버 수신] " + line);
                 handleServerMessage(line);
             }
+            if (isRunning) {
+                unexpectedDisconnect = true;
+            }
         } catch (Exception e) {
             if (isRunning) {
+                unexpectedDisconnect = true;
                 System.err.println("[클라이언트 소켓] 연결 끊김: " + e.getMessage());
             }
         } finally {
             disconnect();
+            if (unexpectedDisconnect) {
+                SwingUtilities.invokeLater(new Runnable() {
+                    @Override
+                    public void run() {
+                        gui.onConnectionLost();
+                    }
+                });
+            }
         }
     }
 
     // 서버로 부터 받은 프로토콜 파싱하고 이를 GUI 반영
     private void handleServerMessage(String message) {
-        String[] tokens = message.split(Protocol.SEP);
+        String[] tokens = message.split(Protocol.SEP, -1);
         if (tokens.length == 0) {
             return;
         }
@@ -184,6 +197,33 @@ public class ClientSocket {
                     case Protocol.GAME_OVER: // 게임 최종 종료
                         String finalData = tokens.length > 1 ? tokens[1] : "";
                         gui.onGameOver(finalData);
+                        break;
+
+                    case Protocol.ITEM_APPLIED: // 아이템 사용 적용 (ITEM_APPLIED|사용자|아이템종류|대상)
+                        if (tokens.length >= 4) {
+                            gui.onItemApplied(tokens[1], tokens[2], tokens[3]);
+                        }
+                        break;
+
+                    case Protocol.ITEM_FAIL: // 아이템 사용 실패
+                        String itemFail = tokens.length > 1 ? tokens[1] : "아이템을 사용할 수 없습니다.";
+                        gui.onItemFail(itemFail);
+                        break;
+
+                    case Protocol.INPUT_LOCK: // 입력 금지 아이템 피격 (INPUT_LOCK|잠금초)
+                        String lockSec = tokens.length > 1 ? tokens[1] : "1";
+                        gui.onInputLock(lockSec);
+                        break;
+
+                    case Protocol.INPUT_UNLOCK: // 입력 금지 해제
+                        gui.onInputUnlock();
+                        break;
+
+                    case Protocol.TYPING_SHARE: // 다른 참가자 실시간 타이핑 공유 (TYPING_SHARE|닉네임|글자)
+                        if (tokens.length >= 2) {
+                            String typingText = tokens.length >= 3 ? tokens[2] : "";
+                            gui.onTypingShare(tokens[1], typingText);
+                        }
                         break;
 
                     case Protocol.ERROR: // 서버 에러 메시지 오면 팝업 띄우기

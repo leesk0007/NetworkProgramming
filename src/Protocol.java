@@ -23,9 +23,9 @@ public final class Protocol {
 
     // 2. 방
     public static final String REQ_ROOM_LIST = "REQ_ROOM_LIST"; // 클 -> 서: REQ_ROOM_LIST
-    public static final String RES_ROOM_LIST = "RES_ROOM_LIST"; // 서 -> 클: RES_ROOM_LIST|방번호,방제목,현재인원/최대인원,상태;...
-    public static final String CREATE_ROOM = "CREATE_ROOM"; // 클 -> 서: CREATE_ROOM|방제목
-    public static final String ENTER_ROOM = "ENTER_ROOM"; // 클 -> 서: ENTER_ROOM|방번호
+    public static final String RES_ROOM_LIST = "RES_ROOM_LIST"; // 서 -> 클: RES_ROOM_LIST|방번호,방제목,현재인원/최대인원,상태,공개여부;...
+    public static final String CREATE_ROOM = "CREATE_ROOM"; // 클 -> 서: CREATE_ROOM|방제목(|비밀번호)
+    public static final String ENTER_ROOM = "ENTER_ROOM"; // 클 -> 서: ENTER_ROOM|방번호(|비밀번호)
     public static final String ROOM_OK = "ROOM_OK"; // 서 -> 클: ROOM_OK|방번호|방제목
     public static final String ROOM_FAIL = "ROOM_FAIL"; // 서 -> 클: ROOM_FAIL|실패사유
     public static final String LEAVE_ROOM = "LEAVE_ROOM"; // 클 -> 서: LEAVE_ROOM|방번호

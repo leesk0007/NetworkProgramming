@@ -1,8 +1,11 @@
 import javax.swing.*;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 import java.awt.event.*;
+import java.util.ArrayList;
 
 public class ClientGUI extends JFrame {
 
@@ -32,6 +35,8 @@ public class ClientGUI extends JFrame {
     private boolean isGamePlaying = false;
     private boolean isRoundActive = false;
     private boolean isReady = false;
+    private boolean isInputLocked = false;
+    private String lastSentTyping = "";
     private int currentRound = 0;
     private Timer nextRoundTimer;
     private int nextRoundWaitSec = 0;
@@ -233,7 +238,7 @@ public class ClientGUI extends JFrame {
         roomListTitle.setFont(new Font("맑은 고딕", Font.BOLD, 13));
         roomSectionPanel.add(roomListTitle, BorderLayout.NORTH);
 
-        String[] columnNames = {"방 번호", "제목", "인원", "상태"};
+        String[] columnNames = {"방 번호", "제목", "인원", "상태", "공개"};
         roomTableModel = new DefaultTableModel(columnNames, 0) {
             @Override
             public boolean isCellEditable(int row, int column) {
@@ -252,11 +257,13 @@ public class ClientGUI extends JFrame {
         centerRenderer.setHorizontalAlignment(SwingConstants.CENTER);
         roomTable.getColumnModel().getColumn(0).setPreferredWidth(80);
         roomTable.getColumnModel().getColumn(0).setCellRenderer(centerRenderer);
-        roomTable.getColumnModel().getColumn(1).setPreferredWidth(400);
+        roomTable.getColumnModel().getColumn(1).setPreferredWidth(330);
         roomTable.getColumnModel().getColumn(2).setPreferredWidth(80);
         roomTable.getColumnModel().getColumn(2).setCellRenderer(centerRenderer);
         roomTable.getColumnModel().getColumn(3).setPreferredWidth(80);
         roomTable.getColumnModel().getColumn(3).setCellRenderer(centerRenderer);
+        roomTable.getColumnModel().getColumn(4).setPreferredWidth(70);
+        roomTable.getColumnModel().getColumn(4).setCellRenderer(centerRenderer);
 
         JScrollPane tableScrollPane = new JScrollPane(roomTable);
         tableScrollPane.setPreferredSize(new Dimension(740, 220));
@@ -329,7 +336,16 @@ public class ClientGUI extends JFrame {
                     int selectedRow = roomTable.getSelectedRow();
                     if (selectedRow != -1) {
                         String roomId = String.valueOf(roomTableModel.getValueAt(selectedRow, 0));
-                        clientSocket.sendMessage(Protocol.build(Protocol.ENTER_ROOM, roomId));
+                        String lockState = String.valueOf(roomTableModel.getValueAt(selectedRow, 4));
+
+                        if ("비밀방".equals(lockState)) {
+                            String password = JOptionPane.showInputDialog(ClientGUI.this, "비밀번호를 입력하세요.");
+                            if (password == null) {
+                                return; // 취소 버튼
+                            }
+                            clientSocket.sendMessage(Protocol.build(Protocol.ENTER_ROOM, roomId, password.trim()));
+                        } else
+                            clientSocket.sendMessage(Protocol.build(Protocol.ENTER_ROOM, roomId));
                     }
                 }
             }
@@ -347,11 +363,11 @@ public class ClientGUI extends JFrame {
     }
 
     // ===============================
-    // 방 만들기 모달 창 (방 제목만 입력받음)
+    // 방 만들기 모달 창 (방 제목 + 비밀번호 선택 입력)
     // ===============================
     private void openCreateRoomDialog() {
         JDialog dialog = new JDialog(this, "방 만들기", true);
-        dialog.setSize(360, 165);
+        dialog.setSize(360, 210);
         dialog.setLocationRelativeTo(this);
         dialog.setLayout(new GridBagLayout());
         dialog.getContentPane().setBackground(new Color(220, 220, 220));
@@ -368,6 +384,14 @@ public class ClientGUI extends JFrame {
         gbc.gridx = 1; gbc.gridy = 0;
         dialog.add(titleField, gbc);
 
+        JLabel pwLabel = new JLabel("비밀번호(선택)");
+        JPasswordField pwField = new JPasswordField(15);
+
+        gbc.gridx = 0; gbc.gridy = 1;
+        dialog.add(pwLabel, gbc);
+        gbc.gridx = 1; gbc.gridy = 1;
+        dialog.add(pwField, gbc);
+
         JPanel btnPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 15, 0));
         btnPanel.setOpaque(false);
         JButton createBtn = new JButton("생성");
@@ -377,6 +401,7 @@ public class ClientGUI extends JFrame {
             @Override
             public void actionPerformed(ActionEvent e) {
                 String roomTitle = titleField.getText().trim();
+                String password = new String(pwField.getPassword()).trim();
                 if (roomTitle.isEmpty()) {
                     JOptionPane.showMessageDialog(dialog, "방 제목을 입력해주세요.");
                     return;
@@ -385,18 +410,28 @@ public class ClientGUI extends JFrame {
                     JOptionPane.showMessageDialog(dialog, "방 제목에 구분자(|, ;, ,)를 사용할 수 없습니다.");
                     return;
                 }
+                if (Protocol.hasReservedDelims(password)) {
+                    JOptionPane.showMessageDialog(dialog, "비밀번호에 구분자(|, ;, ,)를 사용할 수 없습니다.");
+                    return;
+                }
                 dialog.dispose();
-                clientSocket.sendMessage(Protocol.build(Protocol.CREATE_ROOM, roomTitle));
+                if (password.isEmpty()) {
+                    clientSocket.sendMessage(Protocol.build(Protocol.CREATE_ROOM, roomTitle));
+                } else {
+                    clientSocket.sendMessage(Protocol.build(Protocol.CREATE_ROOM, roomTitle, password));
+                }
             }
         });
 
-        // 방 제목 입력하고 엔터 치면 바로 생성되도록
-        titleField.addActionListener(new ActionListener() {
+        // 방 제목이나 비밀번호 입력 후 엔터 치면 바로 생성되도록
+        ActionListener submitOnEnter = new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
                 createBtn.doClick();
             }
-        });
+        };
+        titleField.addActionListener(submitOnEnter);
+        pwField.addActionListener(submitOnEnter);
 
         cancelBtn.addActionListener(new ActionListener() {
             @Override
@@ -408,7 +443,7 @@ public class ClientGUI extends JFrame {
         btnPanel.add(createBtn);
         btnPanel.add(cancelBtn);
 
-        gbc.gridx = 0; gbc.gridy = 1;
+        gbc.gridx = 0; gbc.gridy = 2;
         gbc.gridwidth = 2;
         gbc.insets = new Insets(10, 10, 10, 10);
         dialog.add(btnPanel, gbc);
@@ -551,6 +586,9 @@ public class ClientGUI extends JFrame {
         roomInputField.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
+                if (isInputLocked) {
+                    return;
+                }
                 String text = roomInputField.getText().trim();
                 if (text.isEmpty() || currentRoomId.isEmpty()) {
                     return;
@@ -566,6 +604,68 @@ public class ClientGUI extends JFrame {
                     clientSocket.sendMessage(Protocol.build(Protocol.CHAT, currentRoomId, text));
                 }
                 roomInputField.setText("");
+            }
+        });
+
+        // 라운드 진행 중 실시간 타이핑 공유 (TYPING|방번호|입력중인글자)
+        roomInputField.getDocument().addDocumentListener(new DocumentListener() {
+            @Override
+            public void insertUpdate(DocumentEvent e) {
+                sendTypingStatus();
+            }
+
+            @Override
+            public void removeUpdate(DocumentEvent e) {
+                sendTypingStatus();
+            }
+
+            @Override
+            public void changedUpdate(DocumentEvent e) {
+                sendTypingStatus();
+            }
+        });
+
+        // 입력금지 아이템 버튼: 다른 참가자를 선택해서 USE_ITEM 전송
+        banItemBtn.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                if (!isGamePlaying || currentRoomId.isEmpty()) {
+                    return;
+                }
+                ArrayList<String> targets = new ArrayList<>();
+                for (int i = 0; i < 4; i++) {
+                    String name = userCards[i].getUserName();
+                    if (!name.isEmpty() && !name.equals(myNickname)) {
+                        targets.add(name);
+                    }
+                }
+                if (targets.isEmpty()) {
+                    JOptionPane.showMessageDialog(ClientGUI.this, "방해할 상대 참가자가 없습니다.");
+                    return;
+                }
+                Object selected = JOptionPane.showInputDialog(
+                        ClientGUI.this,
+                        "입력 금지 아이템을 사용할 대상을 선택하세요.",
+                        "입력 금지 아이템",
+                        JOptionPane.QUESTION_MESSAGE,
+                        null,
+                        targets.toArray(),
+                        targets.get(0)
+                );
+                if (selected != null) {
+                    clientSocket.sendMessage(Protocol.build(Protocol.USE_ITEM, currentRoomId, Protocol.ITEM_BAN_INPUT, String.valueOf(selected)));
+                }
+            }
+        });
+
+        // 점수2배 아이템 버튼: 서버에 USE_ITEM 전송
+        doubleItemBtn.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                if (!isGamePlaying || currentRoomId.isEmpty()) {
+                    return;
+                }
+                clientSocket.sendMessage(Protocol.build(Protocol.USE_ITEM, currentRoomId, Protocol.ITEM_DOUBLE_SCORE));
             }
         });
 
@@ -598,9 +698,25 @@ public class ClientGUI extends JFrame {
         return panel;
     }
 
+    // 라운드 중 입력 중인 글자를 서버로 실시간 전송
+    private void sendTypingStatus() {
+        if (!isConnected || !isRoundActive || isInputLocked || currentRoomId.isEmpty()) {
+            return;
+        }
+        String text = Protocol.sanitizeField(roomInputField.getText());
+        if (text.equals(lastSentTyping)) {
+            return;
+        }
+        lastSentTyping = text;
+        clientSocket.sendMessage(Protocol.build(Protocol.TYPING, currentRoomId, text));
+    }
+
     // 입력 모드 라벨이랑 상태 한번에 바꾸는 함수
     private void setRoundInputMode(boolean active) {
         isRoundActive = active;
+        if (isInputLocked) {
+            return;
+        }
         if (active) {
             inputModeLabel.setText("[정답]");
             inputModeLabel.setForeground(new Color(0, 140, 60));
@@ -625,6 +741,7 @@ public class ClientGUI extends JFrame {
     // ===============================
     private class UserCard extends JPanel {
         private String userName = "";
+        private String currentBubbleType = "";
         private JLabel bubbleLabel;
         private JLabel nameLabel;
         private JLabel scoreLabel;
@@ -685,6 +802,7 @@ public class ClientGUI extends JFrame {
                 @Override
                 public void actionPerformed(ActionEvent e) {
                     bubbleLabel.setVisible(false);
+                    currentBubbleType = "";
                 }
             });
             bubbleTimer.setRepeats(false);
@@ -736,8 +854,18 @@ public class ClientGUI extends JFrame {
             scoreLabel.setText(score + "점");
         }
 
-        // 채팅 / 정답 / 오답에 따라 말풍선 색깔이랑 문구 다르게 띄움
+        // 타이핑 말풍선이 떠 있을 때만 지우기 (오답/정답 말풍선은 건드리지 않음)
+        public void clearTypingBubble() {
+            if ("TYPING".equals(currentBubbleType)) {
+                bubbleLabel.setVisible(false);
+                bubbleTimer.stop();
+                currentBubbleType = "";
+            }
+        }
+
+        // 채팅 / 정답 / 오답 / 아이템 / 타이핑에 따라 말풍선 색깔이랑 문구 다르게 띄움
         public void showBubble(String type, String text) {
+            this.currentBubbleType = type;
             if ("CORRECT".equals(type)) {
                 bubbleLabel.setText("<html><center>★ 정답! ★<br>" + text + "</center></html>");
                 bubbleLabel.setBackground(new Color(200, 245, 200));
@@ -756,8 +884,17 @@ public class ClientGUI extends JFrame {
                         BorderFactory.createLineBorder(new Color(210, 120, 120), 1),
                         BorderFactory.createEmptyBorder(5, 6, 5, 6)
                 ));
+            } else if ("ITEM".equals(type)) {
+                bubbleLabel.setText("[아이템] " + text);
+                bubbleLabel.setBackground(new Color(255, 240, 200));
+                bubbleLabel.setForeground(new Color(170, 95, 0));
+                bubbleLabel.setFont(new Font("맑은 고딕", Font.BOLD, 12));
+                bubbleLabel.setBorder(BorderFactory.createCompoundBorder(
+                        BorderFactory.createLineBorder(new Color(220, 150, 40), 1),
+                        BorderFactory.createEmptyBorder(5, 6, 5, 6)
+                ));
             } else if ("TYPING".equals(type)) {
-                bubbleLabel.setText(text);
+                bubbleLabel.setText("입력중: " + text);
                 bubbleLabel.setBackground(new Color(245, 245, 245));
                 bubbleLabel.setForeground(Color.GRAY);
                 bubbleLabel.setFont(new Font("맑은 고딕", Font.PLAIN, 11));
@@ -844,10 +981,12 @@ public class ClientGUI extends JFrame {
         String[] rooms = roomData.split(Protocol.LIST_DELIM);
         for (String room : rooms) {
             String[] info = room.split(Protocol.ITEM_DELIM);
-            if (info.length >= 4) {
-                roomTableModel.addRow(new Object[]{info[0], info[1], info[2], info[3]});
+            if (info.length >= 5) {
+                roomTableModel.addRow(new Object[]{info[0], info[1], info[2], info[3], info[4]});
+            } else if (info.length >= 4) {
+                roomTableModel.addRow(new Object[]{info[0], info[1], info[2], info[3], "공개"});
             } else if (info.length >= 3) {
-                roomTableModel.addRow(new Object[]{info[0], info[1], info[2], "대기중"});
+                roomTableModel.addRow(new Object[]{info[0], info[1], info[2], "대기중", "공개"});
             }
         }
     }
@@ -868,6 +1007,8 @@ public class ClientGUI extends JFrame {
         currentRound = 0;
         isGamePlaying = false;
         isReady = false;
+        isInputLocked = false;
+        lastSentTyping = "";
         stopNextRoundTimer();
         setRoundInputMode(false);
 
@@ -901,7 +1042,10 @@ public class ClientGUI extends JFrame {
         currentRound = 0;
         isGamePlaying = false;
         isReady = false;
+        isInputLocked = false;
+        lastSentTyping = "";
         stopNextRoundTimer();
+        roomInputField.setEnabled(true);
         setRoundInputMode(false);
         for (int i = 0; i < 4; i++) {
             userCards[i].clearUser();
@@ -1008,8 +1152,11 @@ public class ClientGUI extends JFrame {
     public void onGameStart() {
         isGamePlaying = true;
         isReady = false;
+        isInputLocked = false;
+        lastSentTyping = "";
         currentRound = 0;
         stopNextRoundTimer();
+        roomInputField.setEnabled(true);
         setRoundInputMode(false);
         startBtn.setEnabled(false);
         banItemBtn.setEnabled(true);
@@ -1039,6 +1186,7 @@ public class ClientGUI extends JFrame {
         }
 
         // 문제 나오는 동안에는 채팅창이 정답 입력창으로 바뀜
+        lastSentTyping = "";
         setRoundInputMode(true);
         roundLabel.setText(round + " / 5 라운드");
         timerLabel.setText("30초");
@@ -1066,6 +1214,7 @@ public class ClientGUI extends JFrame {
 
     public void onRoundEnd(String winner, String answer, String point) {
         // 다음 문제 넘어가기 전까지는 다시 채팅 모드로 전환
+        lastSentTyping = "";
         setRoundInputMode(false);
         chosungLabel.setText(answer);
 
@@ -1105,7 +1254,10 @@ public class ClientGUI extends JFrame {
         stopNextRoundTimer();
         isGamePlaying = false;
         isReady = false;
+        isInputLocked = false;
+        lastSentTyping = "";
         currentRound = 0;
+        roomInputField.setEnabled(true);
         setRoundInputMode(false);
 
         roundLabel.setText("대기중");
@@ -1136,6 +1288,79 @@ public class ClientGUI extends JFrame {
             }
         }
         JOptionPane.showMessageDialog(this, resultText, "게임 종료", JOptionPane.INFORMATION_MESSAGE);
+    }
+
+    public void onItemApplied(String user, String itemType, String target) {
+        if (user.equals(myNickname)) {
+            if (Protocol.ITEM_BAN_INPUT.equals(itemType)) {
+                banItemBtn.setEnabled(false);
+            } else if (Protocol.ITEM_DOUBLE_SCORE.equals(itemType)) {
+                doubleItemBtn.setEnabled(false);
+            }
+        }
+
+        if (Protocol.ITEM_DOUBLE_SCORE.equals(itemType)) {
+            showUserBubble(user, "ITEM", "점수 2배 적용!");
+        } else if (Protocol.ITEM_BAN_INPUT.equals(itemType)) {
+            showUserBubble(user, "ITEM", target + "님 입력 금지!");
+        }
+    }
+
+    public void onItemFail(String reason) {
+        JOptionPane.showMessageDialog(this, reason);
+    }
+
+    public void onInputLock(String sec) {
+        isInputLocked = true;
+        roomInputField.setEnabled(false);
+        inputModeLabel.setText("[잠금 " + sec + "초]");
+        inputModeLabel.setForeground(new Color(200, 40, 40));
+        showUserBubble(myNickname, "WRONG", sec + "초간 입력 금지!");
+    }
+
+    public void onInputUnlock() {
+        isInputLocked = false;
+        roomInputField.setEnabled(true);
+        setRoundInputMode(isRoundActive);
+        roomInputField.requestFocusInWindow();
+    }
+
+    public void onTypingShare(String userName, String text) {
+        if (text == null || text.trim().isEmpty()) {
+            for (int i = 0; i < 4; i++) {
+                if (userName.equals(userCards[i].getUserName())) {
+                    userCards[i].clearTypingBubble();
+                    return;
+                }
+            }
+            return;
+        }
+        showUserBubble(userName, "TYPING", text);
+    }
+
+    // 서버와 연결이 예기치 않게 끊어졌을 때 로그인 화면으로 복귀
+    public void onConnectionLost() {
+        if (!isConnected) {
+            return;
+        }
+        isConnected = false;
+        currentRoomId = "";
+        currentRoomTitle = "";
+        currentHost = "";
+        currentRound = 0;
+        isGamePlaying = false;
+        isReady = false;
+        isInputLocked = false;
+        lastSentTyping = "";
+        stopNextRoundTimer();
+        roomInputField.setEnabled(true);
+        setRoundInputMode(false);
+        roomTableModel.setRowCount(0);
+        for (int i = 0; i < 4; i++) {
+            userCards[i].clearUser();
+        }
+        showScreen(SCREEN_LOGIN);
+        JOptionPane.showMessageDialog(this, "서버와의 연결이 끊어졌습니다. 다시 접속해주세요.", "연결 종료", JOptionPane.WARNING_MESSAGE);
     }
 
     // ===============================
