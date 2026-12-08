@@ -48,7 +48,6 @@ public class ClientGUI extends JFrame {
     private JLabel roundLabel;
     private JLabel timerLabel;
     private JButton startBtn;
-    private JButton skipBtn;
     private JLabel quizQuestionLabel;
     private JLabel chosungLabel;
     private JLabel hintLabel;
@@ -449,16 +448,13 @@ public class ClientGUI extends JFrame {
         timerLabel.setForeground(new Color(200, 60, 60));
 
         startBtn = new JButton("게임 시작");
-        skipBtn = new JButton("스킵");
         JButton leaveBtn = new JButton("방 나가기");
 
         startBtn.setEnabled(false);
-        skipBtn.setEnabled(false);
 
         rightControlPanel.add(roundLabel);
         rightControlPanel.add(timerLabel);
         rightControlPanel.add(startBtn);
-        rightControlPanel.add(skipBtn);
         rightControlPanel.add(leaveBtn);
 
         headerPanel.add(roomInfoLabel, BorderLayout.WEST);
@@ -885,7 +881,6 @@ public class ClientGUI extends JFrame {
         roomInputField.setEnabled(true);
         startBtn.setText("게임 시작");
         startBtn.setEnabled(false);
-        skipBtn.setEnabled(false);
         banItemBtn.setEnabled(false);
         doubleItemBtn.setEnabled(false);
 
@@ -1017,7 +1012,6 @@ public class ClientGUI extends JFrame {
         stopNextRoundTimer();
         setRoundInputMode(false);
         startBtn.setEnabled(false);
-        skipBtn.setEnabled(false);
         banItemBtn.setEnabled(true);
         doubleItemBtn.setEnabled(true);
         quizQuestionLabel.setText("곧 문제가 시작됩니다...");
@@ -1051,7 +1045,6 @@ public class ClientGUI extends JFrame {
         chosungLabel.setText(chosung);
         quizQuestionLabel.setText(question);
         hintLabel.setText("힌트: 아직 공개되지 않았습니다.");
-        skipBtn.setEnabled(false);
         roomInputField.requestFocusInWindow();
     }
 
@@ -1074,7 +1067,6 @@ public class ClientGUI extends JFrame {
     public void onRoundEnd(String winner, String answer, String point) {
         // 다음 문제 넘어가기 전까지는 다시 채팅 모드로 전환
         setRoundInputMode(false);
-        skipBtn.setEnabled(false);
         chosungLabel.setText(answer);
 
         String baseMsg;
@@ -1121,7 +1113,6 @@ public class ClientGUI extends JFrame {
         quizQuestionLabel.setText("게임이 종료되었습니다! 방장이 다시 시작할 수 있습니다.");
         chosungLabel.setText("게임 종료");
         hintLabel.setText("힌트: 문제 시작 후 일정 시간이 지나면 공개됩니다.");
-        skipBtn.setEnabled(false);
         banItemBtn.setEnabled(false);
         doubleItemBtn.setEnabled(false);
 
