@@ -1193,6 +1193,7 @@ public class ClientGUI extends JFrame {
         chosungLabel.setText(chosung);
         quizQuestionLabel.setText(question);
         hintLabel.setText("힌트: 아직 공개되지 않았습니다.");
+        SoundManager.play(SoundManager.ROUND_NEXT);
         roomInputField.requestFocusInWindow();
     }
 
@@ -1205,6 +1206,7 @@ public class ClientGUI extends JFrame {
     }
 
     public void onAnswerWrong(String word, String reason) {
+        SoundManager.play(SoundManager.WRONG);
         showUserBubble(myNickname, "WRONG", word + " (" + reason + ")");
     }
 
@@ -1223,6 +1225,7 @@ public class ClientGUI extends JFrame {
             baseMsg = "아쉽네요! 정답은 [" + answer + "] 입니다.";
         } else {
             baseMsg = winner + "님 정답! (+" + point + "점)";
+            SoundManager.play(SoundManager.CORRECT);
             showUserBubble(winner, "CORRECT", answer + " (+" + point + "점)");
         }
 
