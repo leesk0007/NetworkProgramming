@@ -1,29 +1,36 @@
-// 2331311 임동섭
-
 import java.awt.BorderLayout;
 import java.awt.GridLayout;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.io.BufferedInputStream;
+import java.io.BufferedOutputStream;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
 import java.io.OutputStreamWriter;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.SocketException;
 import java.net.UnknownHostException;
+import java.text.SimpleDateFormat;
+import java.util.Date;
 import java.util.Random;
 import java.util.Vector;
 
 import javax.swing.JButton;
 import javax.swing.JFrame;
+import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
+import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
 
 public class ServerGUI extends JFrame {
 
@@ -31,15 +38,26 @@ public class ServerGUI extends JFrame {
 	private ServerSocket serverSocket = null;
 
 	private Thread acceptThread = null;
+	// 이미지, 파일(효과음)은 포트+1 에서 ChatMsg 객체로 따로 받음
+	private ServerSocket objServerSocket = null;
+	private Thread objAcceptThread = null;
 	private Vector<ClientHandler> users = new Vector<ClientHandler>();
 	private Vector<Room> rooms = new Vector<Room>();
 	private int roomCount = 0;
 
 	private Vector<String> answers = new Vector<String>();
 	private Vector<String> questions = new Vector<String>();
+	private Vector<String> hints1 = new Vector<String>();
+	private Vector<String> hints2 = new Vector<String>();
+	private Vector<String> hints3 = new Vector<String>();
 	private Random random = new Random();
 
+	private Vector<String> logs = new Vector<String>();
+	private boolean showChat = false;
+
 	private JTextArea t_display;
+	private JTextField t_roomFilter;
+	private JButton b_filter, b_chat;
 	private JButton b_connect, b_disconnect, b_exit;
 
 	// 서버 창 생성
@@ -60,8 +78,52 @@ public class ServerGUI extends JFrame {
 
 	// 화면 구성
 	private void buildGUI() {
+		add(createFilterPanel(), BorderLayout.NORTH);
 		add(createDisplayPanel(), BorderLayout.CENTER);
 		add(createControlPanel(), BorderLayout.SOUTH);
+	}
+
+	// 로그 필터 버튼 생성
+	private JPanel createFilterPanel() {
+		JPanel p = new JPanel(new GridLayout(1, 0));
+
+		t_roomFilter = new JTextField();
+
+		b_filter = new JButton("방 필터 적용");
+		b_filter.addActionListener(new ActionListener() {
+			@Override
+			public void actionPerformed(ActionEvent e) {
+				refreshDisplay();
+			}
+		});
+
+		t_roomFilter.addActionListener(new ActionListener() {
+			@Override
+			public void actionPerformed(ActionEvent e) {
+				refreshDisplay();
+			}
+		});
+
+		b_chat = new JButton("채팅 보기");
+		b_chat.addActionListener(new ActionListener() {
+			@Override
+			public void actionPerformed(ActionEvent e) {
+				showChat = !showChat;
+				if (showChat) {
+					b_chat.setText("채팅 숨기기");
+				} else {
+					b_chat.setText("채팅 보기");
+				}
+				refreshDisplay();
+			}
+		});
+
+		p.add(new JLabel(" 방 번호(빈칸=전체)"));
+		p.add(t_roomFilter);
+		p.add(b_filter);
+		p.add(b_chat);
+
+		return p;
 	}
 
 	// 로그 출력창 생성
@@ -147,6 +209,14 @@ public class ServerGUI extends JFrame {
 			serverSocket = new ServerSocket(port);
 			printDisplay("서버가 시작되었습니다: " + getLocalAddr());
 
+			objAcceptThread = new Thread(new Runnable() {
+				@Override
+				public void run() {
+					startObjServer();
+				}
+			});
+			objAcceptThread.start();
+
 			while (acceptThread == Thread.currentThread()) {
 				clientSocket = serverSocket.accept();
 
@@ -164,15 +234,42 @@ public class ServerGUI extends JFrame {
 		}
 	}
 
+	// 이미지·파일 연결 받기 (포트+1)
+	private void startObjServer() {
+		Socket objSocket = null;
+		try {
+			objServerSocket = new ServerSocket(port + 1);
+			printDisplay("이미지·파일 연결 대기: " + (port + 1));
+
+			while (objAcceptThread == Thread.currentThread()) {
+				objSocket = objServerSocket.accept();
+				String oAddr = objSocket.getInetAddress().getHostAddress();
+				ObjHandler oHandler = new ObjHandler(objSocket);
+				oHandler.start();
+			}
+		} catch (SocketException e) {
+			printDisplay("이미지·파일 소켓 종료");
+		} catch (IOException e) {
+			System.err.println("이미지·파일 소켓 오류> " + e.getMessage());
+		}
+	}
+
 	// 서버 종료
 	private void disconnect() {
 		try {
 			acceptThread = null;
 			serverSocket.close();
+			objAcceptThread = null;
+			if (objServerSocket != null) {
+				objServerSocket.close();
+			}
 
 			Vector<ClientHandler> list = new Vector<ClientHandler>(users);
 			for (ClientHandler c : list) {
 				c.clientSocket.close();
+				if (c.obj != null) {
+					c.obj.objSocket.close();
+				}
 			}
 		} catch (IOException e) {
 			System.err.println("서버 소켓 닫기 오류> " + e.getMessage());
@@ -181,7 +278,46 @@ public class ServerGUI extends JFrame {
 
 	// 로그 출력
 	private void printDisplay(String msg) {
-		t_display.append(msg + "\n");
+		SimpleDateFormat format = new SimpleDateFormat("HH:mm:ss");
+		final String line = "[" + format.format(new Date()) + "] " + msg;
+
+		SwingUtilities.invokeLater(new Runnable() {
+			@Override
+			public void run() {
+				logs.add(line);
+				if (checkFilter(line)) {
+					t_display.append(line + "\n");
+					t_display.setCaretPosition(t_display.getDocument().getLength());
+				}
+			}
+		});
+	}
+
+	// 채팅 로그 출력
+	private void printChat(String msg) {
+		printDisplay("[채팅] " + msg);
+	}
+
+	// 필터 조건 검사
+	private boolean checkFilter(String line) {
+		if (!showChat && line.contains("[채팅]")) {
+			return false;
+		}
+		String roomNum = t_roomFilter.getText().trim();
+		if (!roomNum.equals("") && !line.contains("[" + roomNum + "번 방]")) {
+			return false;
+		}
+		return true;
+	}
+
+	// 필터 적용해서 다시 출력
+	private void refreshDisplay() {
+		t_display.setText("");
+		for (String line : logs) {
+			if (checkFilter(line)) {
+				t_display.append(line + "\n");
+			}
+		}
 		t_display.setCaretPosition(t_display.getDocument().getLength());
 	}
 
@@ -196,14 +332,20 @@ public class ServerGUI extends JFrame {
 		try {
 			BufferedReader br = new BufferedReader(new InputStreamReader(new FileInputStream(fileName), "UTF-8"));
 			String line;
-			String question = "";
 			while ((line = br.readLine()) != null) {
 				if (line.contains("\"question\"")) {
-					question = getValue(line);
+					questions.add(getValue(line));
+					hints1.add("");
+					hints2.add("");
+					hints3.add("");
 				} else if (line.contains("\"answer\"")) {
 					answers.add(getValue(line));
-					questions.add(question);
-					question = "";
+				} else if (line.contains("\"hint1\"")) {
+					hints1.set(hints1.size() - 1, getValue(line));
+				} else if (line.contains("\"hint2\"")) {
+					hints2.set(hints2.size() - 1, getValue(line));
+				} else if (line.contains("\"hint3\"")) {
+					hints3.set(hints3.size() - 1, getValue(line));
 				}
 			}
 			br.close();
@@ -246,36 +388,81 @@ public class ServerGUI extends JFrame {
 		return hint;
 	}
 
+	// 단계별 힌트 가져오기
+	private String getHint(int index, int step) {
+		String hint = "";
+		if (step == 1) {
+			hint = hints1.get(index);
+		} else if (step == 2) {
+			hint = hints2.get(index);
+		} else {
+			hint = hints3.get(index);
+		}
+
+		if (hint.equals("")) {
+			String word = answers.get(index);
+			int count = step;
+			if (count > word.length() - 1) {
+				count = word.length() - 1;
+			}
+			hint = makeHint(word, count);
+		}
+		return hint;
+	}
+
 	// 방 목록 메시지 생성
 	private String getRoomList() {
-		String list = "";
-		for (int i = 0; i < rooms.size(); i++) {
-			Room r = rooms.get(i);
+		Vector<Room> list = new Vector<Room>(rooms);
+		String result = "";
+		for (int i = 0; i < list.size(); i++) {
+			Room r = list.get(i);
 			String state = "대기중";
 			if (r.playing) {
 				state = "게임중";
 			}
-			if (i > 0) {
-				list = list + ";";
+			String lock = "공개";
+			if (!r.password.equals("")) {
+				lock = "비밀방";
 			}
-			list = list + r.id + "," + r.title + "," + r.members.size() + "/" + ServerProtocol.MAX_USERS + "," + state;
+			if (i > 0) {
+				result = result + ";";
+			}
+			result = result + r.id + "," + r.title + "," + r.members.size() + "/" + ServerProtocol.MAX_USERS + "," + state + "," + lock + "," + r.mode;
 		}
-		return ServerProtocol.RES_ROOM_LIST + "|" + list;
+		return ServerProtocol.RES_ROOM_LIST + "|" + result;
 	}
 
 	// 로비에 방 목록 전송
 	private void sendRoomList() {
 		String msg = getRoomList();
-		for (ClientHandler c : users) {
+		Vector<ClientHandler> list = new Vector<ClientHandler>(users);
+		for (ClientHandler c : list) {
 			if (c.uid != null && c.room == null) {
 				c.sendMessage(msg);
 			}
 		}
 	}
 
+	// 로비에 채팅 전송
+	private void sendLobbyChat(String msg) {
+		Vector<ClientHandler> list = new Vector<ClientHandler>(users);
+		for (ClientHandler c : list) {
+			if (c.uid != null && c.room == null) {
+				c.sendMessage(msg);
+			}
+		}
+	}
+
+	// 새 방 번호 만들기
+	private synchronized int nextRoomId() {
+		roomCount++;
+		return roomCount;
+	}
+
 	// 방 번호로 방 찾기
 	private Room findRoom(int id) {
-		for (Room r : rooms) {
+		Vector<Room> list = new Vector<Room>(rooms);
+		for (Room r : list) {
 			if (r.id == id) {
 				return r;
 			}
@@ -294,6 +481,10 @@ public class ServerGUI extends JFrame {
 	private class Room {
 		int id;
 		String title;
+		String password = "";
+		String mode = ServerProtocol.MODE_SOLO;
+		int redScore = 0;
+		int blueScore = 0;
 		ClientHandler host;
 		Vector<ClientHandler> members = new Vector<ClientHandler>();
 		boolean playing = false;
@@ -301,8 +492,6 @@ public class ServerGUI extends JFrame {
 		String answer = "";
 		String chosung = "";
 		boolean solved = false;
-		boolean skipEnabled = false;
-		boolean skip = false;
 
 		Thread gameThread = null;
 
@@ -315,38 +504,110 @@ public class ServerGUI extends JFrame {
 
 		// 방 전체 전송
 		void broadcasting(String msg) {
-			for (ClientHandler c : members) {
+			Vector<ClientHandler> list = new Vector<ClientHandler>(members);
+			for (ClientHandler c : list) {
 				c.sendMessage(msg);
 			}
 		}
 
 		// 본인 제외 전송
 		void broadcastingOthers(String msg, ClientHandler me) {
-			for (ClientHandler c : members) {
+			Vector<ClientHandler> list = new Vector<ClientHandler>(members);
+			for (ClientHandler c : list) {
 				if (c != me) {
 					c.sendMessage(msg);
 				}
 			}
 		}
 
+		// 같은 팀에게만 전송
+		void broadcastingTeam(String msg, String team) {
+			Vector<ClientHandler> list = new Vector<ClientHandler>(members);
+			for (ClientHandler c : list) {
+				if (c.team.equals(team)) {
+					c.sendMessage(msg);
+				}
+			}
+		}
+
+		// 팀 인원 세기
+		int countTeam(String team) {
+			Vector<ClientHandler> list = new Vector<ClientHandler>(members);
+			int count = 0;
+			for (ClientHandler c : list) {
+				if (c.team.equals(team)) {
+					count++;
+				}
+			}
+			return count;
+		}
+
+		// 인원 적은 팀 고르기
+		String pickTeam() {
+			if (countTeam(ServerProtocol.TEAM_RED) <= countTeam(ServerProtocol.TEAM_BLUE)) {
+				return ServerProtocol.TEAM_RED;
+			}
+			return ServerProtocol.TEAM_BLUE;
+		}
+
+		// 팀 점수 메시지 생성
+		String getTeamScore() {
+			return ServerProtocol.TEAM_SCORE + "|" + redScore + "|" + blueScore;
+		}
+
+		// 팀 바꾸기
+		synchronized String changeTeam(ClientHandler c) {
+			if (!mode.equals(ServerProtocol.MODE_TEAM)) {
+				return "팀전 방이 아님";
+			}
+			if (playing) {
+				return "게임 중";
+			}
+			String other = ServerProtocol.TEAM_RED;
+			if (c.team.equals(ServerProtocol.TEAM_RED)) {
+				other = ServerProtocol.TEAM_BLUE;
+			}
+			if (countTeam(other) >= ServerProtocol.TEAM_MAX) {
+				return "팀 정원 초과";
+			}
+			c.team = other;
+			return "";
+		}
+
 		// 참가자 목록 생성
 		String getUserList() {
-			String list = "";
-			for (int i = 0; i < members.size(); i++) {
-				if (i > 0) {
-					list = list + ";";
+			Vector<ClientHandler> list = new Vector<ClientHandler>(members);
+			String result = "";
+			for (int i = 0; i < list.size(); i++) {
+				ClientHandler c = list.get(i);
+				String state = "WAIT";
+				if (c == host) {
+					state = "HOST";
+				} else if (c.ready) {
+					state = "READY";
 				}
-				list = list + members.get(i).uid + "," + members.get(i).score;
+				if (i > 0) {
+					result = result + ";";
+				}
+				result = result + c.uid + "," + c.score + "," + state + "," + c.team;
 			}
-			return ServerProtocol.USER_LIST + "|" + list;
+			return ServerProtocol.USER_LIST + "|" + result;
+		}
+
+		// 방장 빼고 전원 준비 확인
+		boolean checkReady() {
+			Vector<ClientHandler> list = new Vector<ClientHandler>(members);
+			for (ClientHandler c : list) {
+				if (c != host && !c.ready) {
+					return false;
+				}
+			}
+			return true;
 		}
 
 		// 점수 순위 생성
 		String getScoreList() {
-			Vector<ClientHandler> list = new Vector<ClientHandler>();
-			for (ClientHandler c : members) {
-				list.add(c);
-			}
+			Vector<ClientHandler> list = new Vector<ClientHandler>(members);
 
 			for (int i = 0; i < list.size() - 1; i++) {
 				for (int j = i + 1; j < list.size(); j++) {
@@ -380,8 +641,8 @@ public class ServerGUI extends JFrame {
 			String reason = "";
 			if (!getChosung(word).equals(chosung)) {
 				reason = "초성 불일치";
-			} else if (!answers.contains(word)) {
-				reason = "사전에 없음";
+			} else if (!word.equals(answer)) {
+				reason = "정답 아님";
 			}
 
 			if (!reason.equals("")) {
@@ -398,25 +659,53 @@ public class ServerGUI extends JFrame {
 				c.doubleScore = false;
 			}
 			c.score = c.score + point;
+			if (c.team.equals(ServerProtocol.TEAM_RED)) {
+				redScore = redScore + point;
+			} else if (c.team.equals(ServerProtocol.TEAM_BLUE)) {
+				blueScore = blueScore + point;
+			}
 
 			broadcasting(ServerProtocol.ROUND_END + "|" + c.uid + "|" + word + "|" + point);
 			broadcasting(getUserList());
 			broadcasting(ServerProtocol.SCORE_SYNC + "|" + getScoreList());
 			printDisplay("[" + id + "번 방] 정답: " + c.uid + " +" + point + "점 (" + getScoreList() + ")");
+			if (mode.equals(ServerProtocol.MODE_TEAM)) {
+				broadcasting(getTeamScore());
+				printDisplay("[" + id + "번 방] 팀 점수: RED " + redScore + " / BLUE " + blueScore);
+			}
 		}
 
-		// 시간 초과·스킵 처리
+		// 시간 초과 처리
 		synchronized void timeOver() {
 			if (solved) {
 				return;
 			}
 			solved = true;
 			broadcasting(ServerProtocol.ROUND_END + "|-|" + answer + "|0");
-			if (skip) {
-				printDisplay("[" + id + "번 방] 스킵, 정답: " + answer);
-			} else {
-				printDisplay("[" + id + "번 방] 시간 초과, 정답: " + answer);
+			printDisplay("[" + id + "번 방] 시간 초과, 정답: " + answer);
+		}
+
+		// 방 입장 처리
+		synchronized String addUser(ClientHandler c, String pw) {
+			if (!rooms.contains(this)) {
+				return "없는 방";
 			}
+			if (playing) {
+				return "게임 중";
+			}
+			if (members.size() >= ServerProtocol.MAX_USERS) {
+				return "정원 초과";
+			}
+			if (!password.equals("") && !password.equals(pw)) {
+				return "비밀번호 불일치";
+			}
+			if (mode.equals(ServerProtocol.MODE_TEAM)) {
+				c.team = pickTeam();
+			} else {
+				c.team = ServerProtocol.TEAM_NONE;
+			}
+			members.add(c);
+			return "";
 		}
 
 		// 방 퇴장 처리
@@ -459,13 +748,10 @@ public class ServerGUI extends JFrame {
 						answer = answers.get(index);
 						chosung = getChosung(answer);
 						solved = false;
-						skipEnabled = false;
-						skip = false;
 
 						broadcasting(ServerProtocol.SHOW_QUIZ + "|" + round + "|" + chosung + "|" + questions.get(index));
 						printDisplay("[" + id + "번 방] " + round + "라운드 출제: " + answer + " (" + chosung + ")");
 
-						int hintCount = 0;
 						for (int sec = 1; sec <= ServerProtocol.ROUND_SECONDS; sec++) {
 							try {
 								Thread.sleep(1000);
@@ -473,20 +759,18 @@ public class ServerGUI extends JFrame {
 								return;
 							}
 
-							if (solved || skip || members.size() == 0) {
+							if (solved || members.size() == 0) {
 								break;
 							}
 
 							broadcasting(ServerProtocol.TIMER_TICK + "|" + (ServerProtocol.ROUND_SECONDS - sec));
 
-							if (sec % ServerProtocol.HINT_INTERVAL == 0 && hintCount < answer.length() - 1) {
-								hintCount++;
-								broadcasting(ServerProtocol.HINT_OPEN + "|" + hintCount + "|" + makeHint(answer, hintCount));
-							}
-
-							if (sec == ServerProtocol.SKIP_AFTER) {
-								skipEnabled = true;
-								broadcasting(ServerProtocol.SKIP_ENABLE);
+							if (sec == ServerProtocol.HINT1_TIME) {
+								broadcasting(ServerProtocol.HINT_OPEN + "|1|" + getHint(index, 1));
+							} else if (sec == ServerProtocol.HINT2_TIME) {
+								broadcasting(ServerProtocol.HINT_OPEN + "|2|" + getHint(index, 2));
+							} else if (sec == ServerProtocol.HINT3_TIME) {
+								broadcasting(ServerProtocol.HINT_OPEN + "|3|" + getHint(index, 3));
 							}
 						}
 
@@ -505,7 +789,18 @@ public class ServerGUI extends JFrame {
 
 					playing = false;
 					if (members.size() > 0) {
+						if (mode.equals(ServerProtocol.MODE_TEAM)) {
+							String winner = ServerProtocol.TEAM_DRAW;
+							if (redScore > blueScore) {
+								winner = ServerProtocol.TEAM_RED;
+							} else if (blueScore > redScore) {
+								winner = ServerProtocol.TEAM_BLUE;
+							}
+							broadcasting(ServerProtocol.TEAM_RESULT + "|" + winner + "|" + redScore + "|" + blueScore);
+							printDisplay("[" + id + "번 방] 팀전 결과: " + winner + " (RED " + redScore + " / BLUE " + blueScore + ")");
+						}
 						broadcasting(ServerProtocol.GAME_OVER + "|" + getScoreList());
+						broadcasting(getUserList());
 						printDisplay("[" + id + "번 방] 게임 종료: " + getScoreList());
 						sendRoomList();
 					}
@@ -531,6 +826,10 @@ public class ServerGUI extends JFrame {
 		private boolean hasDoubleItem = false;
 		private boolean doubleScore = false;
 		private boolean banned = false;
+		private boolean ready = false;
+		private String team = ServerProtocol.TEAM_NONE;
+		// 이 사람의 이미지·파일 연결
+		private ObjHandler obj = null;
 
 		// 클라이언트 처리 객체 생성
 		public ClientHandler(Socket clientSocket) {
@@ -573,6 +872,10 @@ public class ServerGUI extends JFrame {
 							sendMessage(ServerProtocol.LEAVE_OK);
 							leaveRoom();
 						}
+					} else if (msg[0].equals(ServerProtocol.READY)) {
+						if (checkRoom(msg)) {
+							setReady();
+						}
 					} else if (msg[0].equals(ServerProtocol.GAME_START)) {
 						if (checkRoom(msg)) {
 							gameStart();
@@ -580,10 +883,6 @@ public class ServerGUI extends JFrame {
 					} else if (msg[0].equals(ServerProtocol.SUBMIT_ANSWER)) {
 						if (checkRoom(msg)) {
 							submitAnswer(msg);
-						}
-					} else if (msg[0].equals(ServerProtocol.SKIP_ROUND)) {
-						if (checkRoom(msg)) {
-							skipRound();
 						}
 					} else if (msg[0].equals(ServerProtocol.TYPING)) {
 						if (checkRoom(msg)) {
@@ -594,17 +893,30 @@ public class ServerGUI extends JFrame {
 							room.broadcastingOthers(ServerProtocol.TYPING_SHARE + "|" + uid + "|" + text, this);
 						}
 					} else if (msg[0].equals(ServerProtocol.CHAT)) {
-						if (checkRoom(msg)) {
-							if (msg.length < 3) {
-								sendMessage(ServerProtocol.ERROR + "|필드 부족");
-							} else {
-								room.broadcasting(ServerProtocol.CHAT + "|" + uid + "|" + msg[2]);
-								printDisplay("[" + room.id + "번 방] " + uid + ": " + msg[2]);
-							}
+						if (msg.length < 3) {
+							sendMessage(ServerProtocol.ERROR + "|필드 부족");
+						} else if (room == null && msg[1].equals(ServerProtocol.LOBBY_ROOM_ID)) {
+							sendLobbyChat(ServerProtocol.CHAT + "|" + uid + "|" + msg[2]);
+							printChat("[로비] " + uid + ": " + msg[2]);
+						} else if (checkRoom(msg)) {
+							room.broadcasting(ServerProtocol.CHAT + "|" + uid + "|" + msg[2]);
+							printChat("[" + room.id + "번 방] " + uid + ": " + msg[2]);
 						}
 					} else if (msg[0].equals(ServerProtocol.USE_ITEM)) {
 						if (checkRoom(msg)) {
 							useItem(msg);
+						}
+					} else if (msg[0].equals(ServerProtocol.EMOTICON)) {
+						sendEmoticon(msg);
+					} else if (msg[0].equals(ServerProtocol.WHISPER)) {
+						whisper(msg);
+					} else if (msg[0].equals(ServerProtocol.CHANGE_TEAM)) {
+						if (checkRoom(msg)) {
+							changeTeam();
+						}
+					} else if (msg[0].equals(ServerProtocol.TEAM_CHAT)) {
+						if (checkRoom(msg)) {
+							teamChat(msg);
 						}
 					} else {
 						sendMessage(ServerProtocol.ERROR + "|알 수 없는 명령");
@@ -616,6 +928,13 @@ public class ServerGUI extends JFrame {
 				users.removeElement(this);
 				if (room != null) {
 					leaveRoom();
+				}
+				if (obj != null) {
+					try {
+						obj.objSocket.close();
+					} catch (IOException e) {
+						System.err.println("이미지·파일 소켓 닫기 오류> " + e.getMessage());
+					}
 				}
 				if (uid == null) {
 					printDisplay("클라이언트 연결 종료. 현재 참가자 수: " + users.size());
@@ -632,7 +951,7 @@ public class ServerGUI extends JFrame {
 		}
 
 		// 클라이언트에 신호 전달
-		private void sendMessage(String msg) {
+		private synchronized void sendMessage(String msg) {
 			try {
 				out.write(msg + "\n");
 				out.flush();
@@ -643,7 +962,8 @@ public class ServerGUI extends JFrame {
 
 		// 전체 접속자 전송
 		private void broadcasting(String msg) {
-			for (ClientHandler c : users) {
+			Vector<ClientHandler> list = new Vector<ClientHandler>(users);
+			for (ClientHandler c : list) {
 				c.sendMessage(msg);
 			}
 		}
@@ -667,7 +987,8 @@ public class ServerGUI extends JFrame {
 				sendMessage(ServerProtocol.NAME_NOT_OK + "|사용할 수 없는 닉네임");
 				return;
 			}
-			for (ClientHandler c : users) {
+			Vector<ClientHandler> list = new Vector<ClientHandler>(users);
+			for (ClientHandler c : list) {
 				if (msg[1].equals(c.uid)) {
 					sendMessage(ServerProtocol.NAME_NOT_OK + "|이미 사용 중인 닉네임");
 					printDisplay("닉네임 중복: " + msg[1]);
@@ -692,16 +1013,40 @@ public class ServerGUI extends JFrame {
 				return;
 			}
 
-			roomCount++;
-			Room r = new Room(roomCount, msg[1], this);
+			String password = "";
+			if (msg.length >= 3) {
+				password = msg[2];
+			}
+			String mode = ServerProtocol.MODE_SOLO;
+			if (msg.length >= 4 && msg[3].equals(ServerProtocol.MODE_TEAM)) {
+				mode = ServerProtocol.MODE_TEAM;
+			}
+
+			Room r = new Room(nextRoomId(), msg[1], this);
+			r.password = password;
+			r.mode = mode;
+			if (mode.equals(ServerProtocol.MODE_TEAM)) {
+				team = ServerProtocol.TEAM_RED;
+			} else {
+				team = ServerProtocol.TEAM_NONE;
+			}
 			r.members.add(this);
 			rooms.add(r);
 			room = r;
+			ready = false;
 
-			sendMessage(ServerProtocol.ROOM_OK + "|" + r.id + "|" + r.title);
+			sendMessage(ServerProtocol.ROOM_OK + "|" + r.id + "|" + r.title + "|" + r.mode);
 			r.broadcasting(r.getUserList());
 			sendRoomList();
-			printDisplay("방 생성: [" + r.id + "번 방] " + r.title + " (방장: " + uid + ")");
+
+			String info = "방장: " + uid;
+			if (!password.equals("")) {
+				info = info + ", 비밀방";
+			}
+			if (mode.equals(ServerProtocol.MODE_TEAM)) {
+				info = info + ", 팀전";
+			}
+			printDisplay("방 생성: [" + r.id + "번 방] " + r.title + " (" + info + ")");
 		}
 
 		// 방 입장
@@ -722,30 +1067,181 @@ public class ServerGUI extends JFrame {
 				sendMessage(ServerProtocol.ROOM_FAIL + "|없는 방");
 				return;
 			}
-			if (r.playing) {
-				sendMessage(ServerProtocol.ROOM_FAIL + "|게임 중");
-				return;
+			String pw = "";
+			if (msg.length >= 3) {
+				pw = msg[2];
 			}
-			if (r.members.size() >= ServerProtocol.MAX_USERS) {
-				sendMessage(ServerProtocol.ROOM_FAIL + "|정원 초과");
+			String reason = r.addUser(this, pw);
+			if (!reason.equals("")) {
+				sendMessage(ServerProtocol.ROOM_FAIL + "|" + reason);
+				if (reason.equals("비밀번호 불일치")) {
+					printDisplay("[" + r.id + "번 방] " + uid + " 비밀번호 불일치");
+				}
 				return;
 			}
 
-			r.members.add(this);
 			room = r;
+			ready = false;
 
-			sendMessage(ServerProtocol.ROOM_OK + "|" + r.id + "|" + r.title);
+			sendMessage(ServerProtocol.ROOM_OK + "|" + r.id + "|" + r.title + "|" + r.mode);
 			r.broadcasting(r.getUserList());
 			sendRoomList();
-			printDisplay("[" + r.id + "번 방] " + uid + " 입장");
+			if (r.mode.equals(ServerProtocol.MODE_TEAM)) {
+				printDisplay("[" + r.id + "번 방] " + uid + " 입장 (" + team + "팀)");
+			} else {
+				printDisplay("[" + r.id + "번 방] " + uid + " 입장");
+			}
 		}
 
 		// 방 나가기
 		private void leaveRoom() {
 			Room r = room;
 			room = null;
+			ready = false;
 			r.removeUser(this);
+			team = ServerProtocol.TEAM_NONE;
 			sendRoomList();
+		}
+
+		// 팀 바꾸기 요청
+		private void changeTeam() {
+			String reason = room.changeTeam(this);
+			if (!reason.equals("")) {
+				sendMessage(ServerProtocol.ERROR + "|" + reason);
+				return;
+			}
+			room.broadcasting(room.getUserList());
+			printDisplay("[" + room.id + "번 방] " + uid + " 팀 변경: " + team);
+		}
+
+		// 팀 채팅 전달
+		private void teamChat(String[] msg) {
+			if (msg.length < 3) {
+				sendMessage(ServerProtocol.ERROR + "|필드 부족");
+				return;
+			}
+			if (!room.mode.equals(ServerProtocol.MODE_TEAM)) {
+				sendMessage(ServerProtocol.ERROR + "|팀전 방이 아님");
+				return;
+			}
+			room.broadcastingTeam(ServerProtocol.TEAM_CHAT + "|" + uid + "|" + msg[2], team);
+			printChat("[" + room.id + "번 방] [" + team + "팀] " + uid + ": " + msg[2]);
+		}
+
+		// 귓속말 전달
+		private void whisper(String[] msg) {
+			if (msg.length < 3) {
+				sendMessage(ServerProtocol.WHISPER_FAIL + "|필드 부족");
+				return;
+			}
+			if (msg[1].equals(uid)) {
+				sendMessage(ServerProtocol.WHISPER_FAIL + "|자기 자신에게 보낼 수 없음");
+				return;
+			}
+
+			ClientHandler target = null;
+			Vector<ClientHandler> list = new Vector<ClientHandler>(users);
+			for (ClientHandler c : list) {
+				if (msg[1].equals(c.uid)) {
+					target = c;
+				}
+			}
+			if (target == null) {
+				sendMessage(ServerProtocol.WHISPER_FAIL + "|대상 없음");
+				return;
+			}
+
+			target.sendMessage(ServerProtocol.WHISPER + "|" + uid + "|" + msg[2]);
+			sendMessage(ServerProtocol.WHISPER_OK + "|" + msg[1] + "|" + msg[2]);
+			printChat("[귓속말] " + uid + " -> " + msg[1] + ": " + msg[2]);
+		}
+
+		// 이모티콘 전달 (EMOTICON|방번호|이모티콘ID -> EMOTICON|보낸사람|이모티콘ID)
+		private void sendEmoticon(String[] msg) {
+			if (msg.length < 3) {
+				sendMessage(ServerProtocol.ERROR + "|필드 부족");
+			} else if (room == null && msg[1].equals(ServerProtocol.LOBBY_ROOM_ID)) {
+				sendLobbyChat(ServerProtocol.EMOTICON + "|" + uid + "|" + msg[2]);
+				printChat("[로비] " + uid + " 이모티콘: " + msg[2]);
+			} else if (checkRoom(msg)) {
+				room.broadcasting(ServerProtocol.EMOTICON + "|" + uid + "|" + msg[2]);
+				printChat("[" + room.id + "번 방] " + uid + " 이모티콘: " + msg[2]);
+			}
+		}
+
+		// 이미지 전달 (사진) - 보낸 사람 포함 전체에게
+		private void sendImage(ChatMsg cm) {
+			// message: 종류|방번호|파일명
+			String[] msg = cm.message.split(ServerProtocol.SEP);
+			if (msg.length < 3 || cm.image == null) {
+				sendMessage(ServerProtocol.ERROR + "|필드 부족");
+				return;
+			}
+			cm.userID = uid;
+			if (room == null && msg[1].equals(ServerProtocol.LOBBY_ROOM_ID)) {
+				Vector<ClientHandler> list = new Vector<ClientHandler>(users);
+				for (ClientHandler c : list) {
+					if (c.uid != null && c.room == null && c.obj != null) {
+						c.obj.send(cm);
+					}
+				}
+				printChat("[로비] " + uid + " 이미지: " + msg[2]);
+			} else if (checkRoom(msg)) {
+				Vector<ClientHandler> list = new Vector<ClientHandler>(room.members);
+				for (ClientHandler c : list) {
+					if (c.obj != null) {
+						c.obj.send(cm);
+					}
+				}
+				printChat("[" + room.id + "번 방] " + uid + " 이미지: " + msg[2]);
+			}
+		}
+
+		// 파일 전달 (효과음) - 보낸 사람 빼고 전달
+		private void sendFile(ChatMsg cm, byte[] data) {
+			String[] msg = cm.message.split(ServerProtocol.SEP);
+			if (msg.length < 3) {
+				sendMessage(ServerProtocol.ERROR + "|필드 부족");
+				return;
+			}
+			cm.userID = uid;
+			if (room == null && msg[1].equals(ServerProtocol.LOBBY_ROOM_ID)) {
+				Vector<ClientHandler> list = new Vector<ClientHandler>(users);
+				for (ClientHandler c : list) {
+					if (c != this && c.uid != null && c.room == null && c.obj != null) {
+						c.obj.sendFileData(cm, data);
+					}
+				}
+				printChat("[로비] " + uid + " 파일: " + msg[2] + " (" + data.length + "바이트)");
+			} else if (checkRoom(msg)) {
+				Vector<ClientHandler> list = new Vector<ClientHandler>(room.members);
+				for (ClientHandler c : list) {
+					if (c != this && c.obj != null) {
+						c.obj.sendFileData(cm, data);
+					}
+				}
+				printChat("[" + room.id + "번 방] " + uid + " 파일: " + msg[2] + " (" + data.length + "바이트)");
+			}
+		}
+
+		// 준비 상태 변경
+		private void setReady() {
+			if (room.playing) {
+				sendMessage(ServerProtocol.ERROR + "|게임 중");
+				return;
+			}
+			if (room.host == this) {
+				sendMessage(ServerProtocol.ERROR + "|방장은 준비할 필요 없음");
+				return;
+			}
+
+			ready = !ready;
+			room.broadcasting(room.getUserList());
+			if (ready) {
+				printDisplay("[" + room.id + "번 방] " + uid + " 준비 완료");
+			} else {
+				printDisplay("[" + room.id + "번 방] " + uid + " 준비 취소");
+			}
 		}
 
 		// 게임 시작
@@ -766,17 +1262,34 @@ public class ServerGUI extends JFrame {
 				sendMessage(ServerProtocol.START_FAIL + "|단어 데이터 없음");
 				return;
 			}
+			if (!room.checkReady()) {
+				sendMessage(ServerProtocol.START_FAIL + "|준비하지 않은 참가자 있음");
+				return;
+			}
+			if (room.mode.equals(ServerProtocol.MODE_TEAM)) {
+				if (room.countTeam(ServerProtocol.TEAM_RED) == 0 || room.countTeam(ServerProtocol.TEAM_BLUE) == 0) {
+					sendMessage(ServerProtocol.START_FAIL + "|양 팀에 최소 1명씩 필요");
+					return;
+				}
+			}
 
-			for (ClientHandler c : room.members) {
+			Vector<ClientHandler> list = new Vector<ClientHandler>(room.members);
+			for (ClientHandler c : list) {
 				c.score = 0;
 				c.hasBanItem = true;
 				c.hasDoubleItem = true;
 				c.doubleScore = false;
 				c.banned = false;
+				c.ready = false;
 			}
 			room.playing = true;
+			room.redScore = 0;
+			room.blueScore = 0;
 
 			room.broadcasting(ServerProtocol.START_OK);
+			if (room.mode.equals(ServerProtocol.MODE_TEAM)) {
+				room.broadcasting(room.getTeamScore());
+			}
 			sendRoomList();
 			printDisplay("[" + room.id + "번 방] 게임 시작");
 
@@ -799,16 +1312,6 @@ public class ServerGUI extends JFrame {
 			}
 
 			room.checkAnswer(this, msg[2].trim());
-		}
-
-		// 라운드 스킵
-		private void skipRound() {
-			if (!room.playing || !room.skipEnabled || room.solved) {
-				sendMessage(ServerProtocol.SKIP_FAIL + "|아직 스킵할 수 없음");
-				return;
-			}
-			room.skip = true;
-			printDisplay("[" + room.id + "번 방] " + uid + " 스킵 요청");
 		}
 
 		// 아이템 사용
@@ -840,7 +1343,8 @@ public class ServerGUI extends JFrame {
 
 				ClientHandler target = null;
 				if (msg.length >= 4) {
-					for (ClientHandler c : room.members) {
+					Vector<ClientHandler> list = new Vector<ClientHandler>(room.members);
+					for (ClientHandler c : list) {
 						if (c.uid.equals(msg[3])) {
 							target = c;
 						}
@@ -885,9 +1389,117 @@ public class ServerGUI extends JFrame {
 	}
 
 	// 서버 실행
-	public static void main(String[] args) {
-		int port = ServerProtocol.PORT;
+	// 이미지·파일 연결 하나 처리 (ChatMsg 객체 스트림)
+	private class ObjHandler extends Thread {
+		private Socket objSocket;
+		private ObjectOutputStream out;
+		private BufferedOutputStream bos;
+		private BufferedInputStream bis;
+		private ClientHandler owner = null;
 
-		ServerGUI server = new ServerGUI(port);
+		// 연결 객체 생성
+		public ObjHandler(Socket objSocket) {
+			this.objSocket = objSocket;
+		}
+
+		// ChatMsg 수신·분기
+		private void receiveMessages(Socket cs) {
+			try {
+				bos = new BufferedOutputStream(cs.getOutputStream());
+				out = new ObjectOutputStream(bos);
+				out.flush();
+				bis = new BufferedInputStream(cs.getInputStream());
+				ObjectInputStream in = new ObjectInputStream(bis);
+
+				ChatMsg cm;
+				while ((cm = (ChatMsg) in.readObject()) != null) {
+					if (cm.mode == ChatMsg.MODE_LOGIN) {
+						// 같은 닉네임으로 로그인한 사람한테 연결해줌
+						Vector<ClientHandler> list = new Vector<ClientHandler>(users);
+						for (ClientHandler c : list) {
+							if (c.uid != null && c.uid.equals(cm.userID) && c.obj == null) {
+								owner = c;
+								c.obj = this;
+							}
+						}
+						if (owner == null) {
+							printDisplay("이미지·파일 연결 거부: " + cm.userID);
+							break;
+						}
+						printDisplay(owner.uid + " 이미지·파일 연결됨");
+					} else if (cm.mode == ChatMsg.MODE_LOGOUT) {
+						break;
+					} else if (cm.mode == ChatMsg.MODE_TX_IMAGE) {
+						if (owner != null) {
+							owner.sendImage(cm);
+						}
+					} else if (cm.mode == ChatMsg.MODE_TX_FILE) {
+						// 파일 크기만큼 내용 받기 (다 읽어야 다음 메시지가 안 꼬임)
+						byte[] data = new byte[(int) cm.size];
+						int total = 0;
+						while (total < data.length) {
+							int nRead = bis.read(data, total, data.length - total);
+							if (nRead == -1) {
+								break;
+							}
+							total = total + nRead;
+						}
+						if (owner != null) {
+							owner.sendFile(cm, data);
+						}
+					}
+				}
+			} catch (IOException e) {
+				System.err.println("이미지·파일 읽기 오류> " + e.getMessage());
+			} catch (ClassNotFoundException e) {
+				System.err.println("이미지·파일 객체 오류> " + e.getMessage());
+			} finally {
+				if (owner != null && owner.obj == this) {
+					owner.obj = null;
+				}
+				try {
+					cs.close();
+				} catch (IOException e) {
+					System.err.println("이미지·파일 닫기 오류> " + e.getMessage());
+				}
+			}
+		}
+
+		// ChatMsg 객체 전송
+		private synchronized void send(ChatMsg msg) {
+			try {
+				out.writeObject(msg);
+				out.flush();
+			} catch (IOException e) {
+				System.err.println("이미지·파일 전송 오류> " + e.getMessage());
+			}
+		}
+
+		// 파일 모드 메시지 보내고 바로 파일 내용 이어서 보냄
+		private synchronized void sendFileData(ChatMsg msg, byte[] data) {
+			send(msg);
+			try {
+				bos.write(data, 0, data.length);
+				bos.flush();
+			} catch (IOException e) {
+				System.err.println("이미지·파일 전송 오류> " + e.getMessage());
+			}
+		}
+
+		@Override
+		public void run() {
+			receiveMessages(objSocket);
+		}
+	}
+
+	public static void main(String[] args) {
+		SwingUtilities.invokeLater(new Runnable() {
+			@Override
+			public void run() {
+				int port = ServerProtocol.PORT;
+
+				ServerGUI server = new ServerGUI(port);
+			}
+		});
 	}
 }
