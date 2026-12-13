@@ -265,7 +265,8 @@ public class ServerGUI extends JFrame {
 			}
 
 			Vector<ClientHandler> list = new Vector<ClientHandler>(users);
-			for (ClientHandler c : list) {
+			for (int i = 0; i < list.size(); i++) {
+				ClientHandler c = list.get(i);
 				c.clientSocket.close();
 				if (c.obj != null) {
 					c.obj.objSocket.close();
@@ -313,7 +314,8 @@ public class ServerGUI extends JFrame {
 	// 필터 적용해서 다시 출력
 	private void refreshDisplay() {
 		t_display.setText("");
-		for (String line : logs) {
+		for (int i = 0; i < logs.size(); i++) {
+			String line = logs.get(i);
 			if (checkFilter(line)) {
 				t_display.append(line + "\n");
 			}
@@ -436,7 +438,8 @@ public class ServerGUI extends JFrame {
 	private void sendRoomList() {
 		String msg = getRoomList();
 		Vector<ClientHandler> list = new Vector<ClientHandler>(users);
-		for (ClientHandler c : list) {
+		for (int i = 0; i < list.size(); i++) {
+			ClientHandler c = list.get(i);
 			if (c.uid != null && c.room == null) {
 				c.sendMessage(msg);
 			}
@@ -446,7 +449,8 @@ public class ServerGUI extends JFrame {
 	// 로비에 채팅 전송
 	private void sendLobbyChat(String msg) {
 		Vector<ClientHandler> list = new Vector<ClientHandler>(users);
-		for (ClientHandler c : list) {
+		for (int i = 0; i < list.size(); i++) {
+			ClientHandler c = list.get(i);
 			if (c.uid != null && c.room == null) {
 				c.sendMessage(msg);
 			}
@@ -462,7 +466,8 @@ public class ServerGUI extends JFrame {
 	// 방 번호로 방 찾기
 	private Room findRoom(int id) {
 		Vector<Room> list = new Vector<Room>(rooms);
-		for (Room r : list) {
+		for (int i = 0; i < list.size(); i++) {
+			Room r = list.get(i);
 			if (r.id == id) {
 				return r;
 			}
@@ -505,7 +510,8 @@ public class ServerGUI extends JFrame {
 		// 방 전체 전송
 		void broadcasting(String msg) {
 			Vector<ClientHandler> list = new Vector<ClientHandler>(members);
-			for (ClientHandler c : list) {
+			for (int i = 0; i < list.size(); i++) {
+				ClientHandler c = list.get(i);
 				c.sendMessage(msg);
 			}
 		}
@@ -513,7 +519,8 @@ public class ServerGUI extends JFrame {
 		// 본인 제외 전송
 		void broadcastingOthers(String msg, ClientHandler me) {
 			Vector<ClientHandler> list = new Vector<ClientHandler>(members);
-			for (ClientHandler c : list) {
+			for (int i = 0; i < list.size(); i++) {
+				ClientHandler c = list.get(i);
 				if (c != me) {
 					c.sendMessage(msg);
 				}
@@ -523,7 +530,8 @@ public class ServerGUI extends JFrame {
 		// 같은 팀에게만 전송
 		void broadcastingTeam(String msg, String team) {
 			Vector<ClientHandler> list = new Vector<ClientHandler>(members);
-			for (ClientHandler c : list) {
+			for (int i = 0; i < list.size(); i++) {
+				ClientHandler c = list.get(i);
 				if (c.team.equals(team)) {
 					c.sendMessage(msg);
 				}
@@ -534,7 +542,8 @@ public class ServerGUI extends JFrame {
 		int countTeam(String team) {
 			Vector<ClientHandler> list = new Vector<ClientHandler>(members);
 			int count = 0;
-			for (ClientHandler c : list) {
+			for (int i = 0; i < list.size(); i++) {
+				ClientHandler c = list.get(i);
 				if (c.team.equals(team)) {
 					count++;
 				}
@@ -592,7 +601,8 @@ public class ServerGUI extends JFrame {
 		// 방장 빼고 전원 준비 확인
 		boolean checkReady() {
 			Vector<ClientHandler> list = new Vector<ClientHandler>(members);
-			for (ClientHandler c : list) {
+			for (int i = 0; i < list.size(); i++) {
+				ClientHandler c = list.get(i);
 				if (c != host && !c.ready) {
 					return false;
 				}
@@ -730,7 +740,8 @@ public class ServerGUI extends JFrame {
 					Vector<Integer> used = new Vector<Integer>();
 
 					for (int round = 1; round <= ServerProtocol.TOTAL_ROUNDS; round++) {
-						if (gameThread != Thread.currentThread() || members.size() == 0) {
+						// 혼자 남으면 게임 끝냄
+						if (gameThread != Thread.currentThread() || members.size() <= 1) {
 							break;
 						}
 
@@ -754,7 +765,7 @@ public class ServerGUI extends JFrame {
 								return;
 							}
 
-							if (solved || members.size() == 0) {
+							if (solved || members.size() <= 1) {
 								break;
 							}
 
@@ -769,7 +780,7 @@ public class ServerGUI extends JFrame {
 							}
 						}
 
-						if (members.size() == 0) {
+						if (members.size() <= 1) {
 							break;
 						}
 
@@ -783,6 +794,9 @@ public class ServerGUI extends JFrame {
 					}
 
 					playing = false;
+					if (members.size() == 1) {
+						printDisplay("[" + id + "번 방] 참가자가 1명만 남아서 게임 종료");
+					}
 					if (members.size() > 0) {
 						if (mode.equals(ServerProtocol.MODE_TEAM)) {
 							String winner = ServerProtocol.TEAM_DRAW;
@@ -958,7 +972,8 @@ public class ServerGUI extends JFrame {
 		// 전체 접속자 전송
 		private void broadcasting(String msg) {
 			Vector<ClientHandler> list = new Vector<ClientHandler>(users);
-			for (ClientHandler c : list) {
+			for (int i = 0; i < list.size(); i++) {
+				ClientHandler c = list.get(i);
 				c.sendMessage(msg);
 			}
 		}
@@ -983,7 +998,8 @@ public class ServerGUI extends JFrame {
 				return;
 			}
 			Vector<ClientHandler> list = new Vector<ClientHandler>(users);
-			for (ClientHandler c : list) {
+			for (int i = 0; i < list.size(); i++) {
+				ClientHandler c = list.get(i);
 				if (msg[1].equals(c.uid)) {
 					sendMessage(ServerProtocol.NAME_NOT_OK + "|이미 사용 중인 닉네임");
 					printDisplay("닉네임 중복: " + msg[1]);
@@ -1136,7 +1152,8 @@ public class ServerGUI extends JFrame {
 
 			ClientHandler target = null;
 			Vector<ClientHandler> list = new Vector<ClientHandler>(users);
-			for (ClientHandler c : list) {
+			for (int i = 0; i < list.size(); i++) {
+				ClientHandler c = list.get(i);
 				if (msg[1].equals(c.uid)) {
 					target = c;
 				}
@@ -1175,7 +1192,8 @@ public class ServerGUI extends JFrame {
 			cm.userID = uid;
 			if (room == null && msg[1].equals(ServerProtocol.LOBBY_ROOM_ID)) {
 				Vector<ClientHandler> list = new Vector<ClientHandler>(users);
-				for (ClientHandler c : list) {
+				for (int i = 0; i < list.size(); i++) {
+					ClientHandler c = list.get(i);
 					if (c.uid != null && c.room == null && c.obj != null) {
 						c.obj.send(cm);
 					}
@@ -1183,7 +1201,8 @@ public class ServerGUI extends JFrame {
 				printChat("[로비] " + uid + " 이미지: " + msg[2]);
 			} else if (checkRoom(msg)) {
 				Vector<ClientHandler> list = new Vector<ClientHandler>(room.members);
-				for (ClientHandler c : list) {
+				for (int i = 0; i < list.size(); i++) {
+					ClientHandler c = list.get(i);
 					if (c.obj != null) {
 						c.obj.send(cm);
 					}
@@ -1202,7 +1221,8 @@ public class ServerGUI extends JFrame {
 			cm.userID = uid;
 			if (room == null && msg[1].equals(ServerProtocol.LOBBY_ROOM_ID)) {
 				Vector<ClientHandler> list = new Vector<ClientHandler>(users);
-				for (ClientHandler c : list) {
+				for (int i = 0; i < list.size(); i++) {
+					ClientHandler c = list.get(i);
 					if (c != this && c.uid != null && c.room == null && c.obj != null) {
 						c.obj.sendFileData(cm, data);
 					}
@@ -1210,7 +1230,8 @@ public class ServerGUI extends JFrame {
 				printChat("[로비] " + uid + " 파일: " + msg[2] + " (" + data.length + "바이트)");
 			} else if (checkRoom(msg)) {
 				Vector<ClientHandler> list = new Vector<ClientHandler>(room.members);
-				for (ClientHandler c : list) {
+				for (int i = 0; i < list.size(); i++) {
+					ClientHandler c = list.get(i);
 					if (c != this && c.obj != null) {
 						c.obj.sendFileData(cm, data);
 					}
@@ -1269,7 +1290,8 @@ public class ServerGUI extends JFrame {
 			}
 
 			Vector<ClientHandler> list = new Vector<ClientHandler>(room.members);
-			for (ClientHandler c : list) {
+			for (int i = 0; i < list.size(); i++) {
+				ClientHandler c = list.get(i);
 				c.score = 0;
 				c.hasBanItem = true;
 				c.hasDoubleItem = true;
@@ -1336,7 +1358,8 @@ public class ServerGUI extends JFrame {
 				ClientHandler target = null;
 				if (msg.length >= 4) {
 					Vector<ClientHandler> list = new Vector<ClientHandler>(room.members);
-					for (ClientHandler c : list) {
+					for (int i = 0; i < list.size(); i++) {
+						ClientHandler c = list.get(i);
 						if (c.uid.equals(msg[3])) {
 							target = c;
 						}
@@ -1408,7 +1431,8 @@ public class ServerGUI extends JFrame {
 					if (cm.mode == ChatMsg.MODE_LOGIN) {
 						// 같은 닉네임으로 로그인한 사람한테 연결해줌
 						Vector<ClientHandler> list = new Vector<ClientHandler>(users);
-						for (ClientHandler c : list) {
+						for (int i = 0; i < list.size(); i++) {
+							ClientHandler c = list.get(i);
 							if (c.uid != null && c.uid.equals(cm.userID) && c.obj == null) {
 								owner = c;
 								c.obj = this;
