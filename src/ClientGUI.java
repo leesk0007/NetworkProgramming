@@ -3,6 +3,9 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
+import javax.swing.text.SimpleAttributeSet;
+import javax.swing.text.StyleConstants;
+import javax.swing.text.StyledDocument;
 import java.awt.*;
 import java.awt.event.*;
 import java.util.ArrayList;
@@ -31,11 +34,15 @@ public class ClientGUI extends JFrame {
     // 현재 들어와있는 방 정보 기억해두기
     private String currentRoomId = "";
     private String currentRoomTitle = "";
+    private String currentRoomMode = Protocol.MODE_SOLO;
+    private String pendingRoomMode = Protocol.MODE_SOLO;
     private String currentHost = "";
+    private String myTeam = Protocol.TEAM_NONE;
     private boolean isGamePlaying = false;
     private boolean isRoundActive = false;
     private boolean isReady = false;
     private boolean isInputLocked = false;
+    private boolean isTeamChatMode = false;
     private String lastSentTyping = "";
     private int currentRound = 0;
     private Timer nextRoundTimer;
@@ -45,19 +52,23 @@ public class ClientGUI extends JFrame {
     private JLabel lobbyUserLabel;
     private DefaultTableModel roomTableModel;
     private JTable roomTable;
-    private JTextArea lobbyChatArea;
+    private JTextPane lobbyChatPane;
     private JTextField lobbyChatInput;
 
     // 게임방 화면 컴포넌트
     private JLabel roomInfoLabel;
+    private JLabel teamScoreLabel;
     private JLabel roundLabel;
     private JLabel timerLabel;
+    private JButton changeTeamBtn;
     private JButton startBtn;
     private JLabel quizQuestionLabel;
     private JLabel chosungLabel;
     private JLabel hintLabel;
     private JLabel inputModeLabel;
+    private JButton chatScopeBtn;
     private JTextField roomInputField;
+    private JButton roomEmoticonBtn;
     private JButton banItemBtn;
     private JButton doubleItemBtn;
     private UserCard[] userCards = new UserCard[4];
@@ -238,7 +249,7 @@ public class ClientGUI extends JFrame {
         roomListTitle.setFont(new Font("맑은 고딕", Font.BOLD, 13));
         roomSectionPanel.add(roomListTitle, BorderLayout.NORTH);
 
-        String[] columnNames = {"방 번호", "제목", "인원", "상태", "공개"};
+        String[] columnNames = {"방 번호", "제목", "인원", "상태", "공개", "모드"};
         roomTableModel = new DefaultTableModel(columnNames, 0) {
             @Override
             public boolean isCellEditable(int row, int column) {
@@ -255,15 +266,17 @@ public class ClientGUI extends JFrame {
         // 가운데 정렬
         DefaultTableCellRenderer centerRenderer = new DefaultTableCellRenderer();
         centerRenderer.setHorizontalAlignment(SwingConstants.CENTER);
-        roomTable.getColumnModel().getColumn(0).setPreferredWidth(80);
+        roomTable.getColumnModel().getColumn(0).setPreferredWidth(65);
         roomTable.getColumnModel().getColumn(0).setCellRenderer(centerRenderer);
-        roomTable.getColumnModel().getColumn(1).setPreferredWidth(330);
-        roomTable.getColumnModel().getColumn(2).setPreferredWidth(80);
+        roomTable.getColumnModel().getColumn(1).setPreferredWidth(295);
+        roomTable.getColumnModel().getColumn(2).setPreferredWidth(70);
         roomTable.getColumnModel().getColumn(2).setCellRenderer(centerRenderer);
-        roomTable.getColumnModel().getColumn(3).setPreferredWidth(80);
+        roomTable.getColumnModel().getColumn(3).setPreferredWidth(75);
         roomTable.getColumnModel().getColumn(3).setCellRenderer(centerRenderer);
-        roomTable.getColumnModel().getColumn(4).setPreferredWidth(70);
+        roomTable.getColumnModel().getColumn(4).setPreferredWidth(65);
         roomTable.getColumnModel().getColumn(4).setCellRenderer(centerRenderer);
+        roomTable.getColumnModel().getColumn(5).setPreferredWidth(65);
+        roomTable.getColumnModel().getColumn(5).setCellRenderer(centerRenderer);
 
         JScrollPane tableScrollPane = new JScrollPane(roomTable);
         tableScrollPane.setPreferredSize(new Dimension(740, 220));
@@ -272,27 +285,41 @@ public class ClientGUI extends JFrame {
         centerContainer.add(roomSectionPanel);
         centerContainer.add(Box.createVerticalStrut(15));
 
-        // 채팅창
+        // 채팅창 (이미지 이모티콘 및 귓속말 색상 출력을 위해 JTextPane 사용)
         JPanel chatSectionPanel = new JPanel(new BorderLayout(0, 5));
         chatSectionPanel.setOpaque(false);
 
-        JLabel chatTitle = new JLabel("채팅");
+        JLabel chatTitle = new JLabel("채팅 (/w 닉네임 내용 으로 귓속말 가능)");
         chatTitle.setFont(new Font("맑은 고딕", Font.BOLD, 13));
         chatSectionPanel.add(chatTitle, BorderLayout.NORTH);
 
-        lobbyChatArea = new JTextArea(7, 40);
-        lobbyChatArea.setEditable(false);
-        lobbyChatArea.setFont(new Font("맑은 고딕", Font.PLAIN, 12));
-        lobbyChatArea.setLineWrap(true);
+        lobbyChatPane = new JTextPane();
+        lobbyChatPane.setEditable(false);
+        lobbyChatPane.setFont(new Font("맑은 고딕", Font.PLAIN, 12));
 
-        JScrollPane chatScrollPane = new JScrollPane(lobbyChatArea);
+        JScrollPane chatScrollPane = new JScrollPane(lobbyChatPane);
+        chatScrollPane.setPreferredSize(new Dimension(740, 145));
         chatSectionPanel.add(chatScrollPane, BorderLayout.CENTER);
+
+        JPanel lobbyInputRow = new JPanel(new BorderLayout(6, 0));
+        lobbyInputRow.setOpaque(false);
 
         lobbyChatInput = new JTextField();
         lobbyChatInput.setFont(new Font("맑은 고딕", Font.PLAIN, 12));
         lobbyChatInput.setPreferredSize(new Dimension(0, 28));
 
-        chatSectionPanel.add(lobbyChatInput, BorderLayout.SOUTH);
+        JButton lobbyEmoticonBtn = new JButton("이모티콘");
+        lobbyEmoticonBtn.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                showEmoticonPopup(lobbyEmoticonBtn, LOBBY_ROOM_ID);
+            }
+        });
+
+        lobbyInputRow.add(lobbyChatInput, BorderLayout.CENTER);
+        lobbyInputRow.add(lobbyEmoticonBtn, BorderLayout.EAST);
+
+        chatSectionPanel.add(lobbyInputRow, BorderLayout.SOUTH);
 
         centerContainer.add(chatSectionPanel);
 
@@ -303,12 +330,18 @@ public class ClientGUI extends JFrame {
         // 채팅 전송 / 새로고침 / 방 입장 / 방 만들기
         // ===============================
 
-        // 로비에서 채팅 입력하면 서버로 전송 (CHAT|방번호|내용)
+        // 로비에서 채팅 입력하면 귓속말(/w) 또는 일반 로비 채팅(CHAT|0|내용) 전송
         lobbyChatInput.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
                 String message = lobbyChatInput.getText().trim();
                 if (message.isEmpty()) {
+                    return;
+                }
+                if (message.startsWith("/w ")) {
+                    if (trySendWhisper(message)) {
+                        lobbyChatInput.setText("");
+                    }
                     return;
                 }
                 if (Protocol.hasReservedDelims(message)) {
@@ -328,7 +361,7 @@ public class ClientGUI extends JFrame {
             }
         });
 
-        // 방 목록 더블 클릭 하면 방 입장 요청 전송 (ENTER_ROOM|방번호)
+        // 방 목록 더블 클릭 하면 방 입장 요청 전송 (ENTER_ROOM|방번호(|비밀번호))
         roomTable.addMouseListener(new MouseAdapter() {
             @Override
             public void mouseClicked(MouseEvent e) {
@@ -337,6 +370,8 @@ public class ClientGUI extends JFrame {
                     if (selectedRow != -1) {
                         String roomId = String.valueOf(roomTableModel.getValueAt(selectedRow, 0));
                         String lockState = String.valueOf(roomTableModel.getValueAt(selectedRow, 4));
+                        String modeLabel = String.valueOf(roomTableModel.getValueAt(selectedRow, 5));
+                        pendingRoomMode = "팀전".equals(modeLabel) ? Protocol.MODE_TEAM : Protocol.MODE_SOLO;
 
                         if ("비밀방".equals(lockState)) {
                             String password = JOptionPane.showInputDialog(ClientGUI.this, "비밀번호를 입력하세요.");
@@ -344,8 +379,9 @@ public class ClientGUI extends JFrame {
                                 return; // 취소 버튼
                             }
                             clientSocket.sendMessage(Protocol.build(Protocol.ENTER_ROOM, roomId, password.trim()));
-                        } else
+                        } else {
                             clientSocket.sendMessage(Protocol.build(Protocol.ENTER_ROOM, roomId));
+                        }
                     }
                 }
             }
@@ -363,11 +399,11 @@ public class ClientGUI extends JFrame {
     }
 
     // ===============================
-    // 방 만들기 모달 창 (방 제목 + 비밀번호 선택 입력)
+    // 방 만들기 모달 창 (방 제목 + 비밀번호 + 개인전/팀전 모드 선택)
     // ===============================
     private void openCreateRoomDialog() {
         JDialog dialog = new JDialog(this, "방 만들기", true);
-        dialog.setSize(360, 210);
+        dialog.setSize(380, 250);
         dialog.setLocationRelativeTo(this);
         dialog.setLayout(new GridBagLayout());
         dialog.getContentPane().setBackground(new Color(220, 220, 220));
@@ -392,6 +428,24 @@ public class ClientGUI extends JFrame {
         gbc.gridx = 1; gbc.gridy = 1;
         dialog.add(pwField, gbc);
 
+        JLabel modeLabel = new JLabel("게임 모드");
+        JPanel modePanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        modePanel.setOpaque(false);
+        JRadioButton soloRadio = new JRadioButton("개인전", true);
+        JRadioButton teamRadio = new JRadioButton("팀전 (2:2)");
+        soloRadio.setOpaque(false);
+        teamRadio.setOpaque(false);
+        ButtonGroup modeGroup = new ButtonGroup();
+        modeGroup.add(soloRadio);
+        modeGroup.add(teamRadio);
+        modePanel.add(soloRadio);
+        modePanel.add(teamRadio);
+
+        gbc.gridx = 0; gbc.gridy = 2;
+        dialog.add(modeLabel, gbc);
+        gbc.gridx = 1; gbc.gridy = 2;
+        dialog.add(modePanel, gbc);
+
         JPanel btnPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 15, 0));
         btnPanel.setOpaque(false);
         JButton createBtn = new JButton("생성");
@@ -402,6 +456,8 @@ public class ClientGUI extends JFrame {
             public void actionPerformed(ActionEvent e) {
                 String roomTitle = titleField.getText().trim();
                 String password = new String(pwField.getPassword()).trim();
+                String mode = teamRadio.isSelected() ? Protocol.MODE_TEAM : Protocol.MODE_SOLO;
+
                 if (roomTitle.isEmpty()) {
                     JOptionPane.showMessageDialog(dialog, "방 제목을 입력해주세요.");
                     return;
@@ -414,12 +470,10 @@ public class ClientGUI extends JFrame {
                     JOptionPane.showMessageDialog(dialog, "비밀번호에 구분자(|, ;, ,)를 사용할 수 없습니다.");
                     return;
                 }
+                pendingRoomMode = mode;
                 dialog.dispose();
-                if (password.isEmpty()) {
-                    clientSocket.sendMessage(Protocol.build(Protocol.CREATE_ROOM, roomTitle));
-                } else {
-                    clientSocket.sendMessage(Protocol.build(Protocol.CREATE_ROOM, roomTitle, password));
-                }
+                // 4번째 필드에 모드를 담아 전송 (비밀번호 미입력 시 빈 문자열)
+                clientSocket.sendMessage(Protocol.build(Protocol.CREATE_ROOM, roomTitle, password, mode));
             }
         });
 
@@ -443,7 +497,7 @@ public class ClientGUI extends JFrame {
         btnPanel.add(createBtn);
         btnPanel.add(cancelBtn);
 
-        gbc.gridx = 0; gbc.gridy = 2;
+        gbc.gridx = 0; gbc.gridy = 3;
         gbc.gridwidth = 2;
         gbc.insets = new Insets(10, 10, 10, 10);
         dialog.add(btnPanel, gbc);
@@ -465,12 +519,23 @@ public class ClientGUI extends JFrame {
         topWhiteBox.setBackground(Color.WHITE);
         topWhiteBox.setBorder(BorderFactory.createEmptyBorder(12, 15, 16, 15));
 
-        // 상단 헤더 (방제목, 라운드/타이머, 시작/스킵/나가기 버튼)
+        // 상단 헤더 (방제목, 팀 점수, 라운드/타이머, 팀변경/시작/나가기 버튼)
         JPanel headerPanel = new JPanel(new BorderLayout(10, 0));
         headerPanel.setOpaque(false);
 
+        JPanel leftHeaderPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        leftHeaderPanel.setOpaque(false);
+
         roomInfoLabel = new JLabel("[1] 게임방");
         roomInfoLabel.setFont(new Font("맑은 고딕", Font.BOLD, 14));
+
+        teamScoreLabel = new JLabel("RED 0 : 0 BLUE");
+        teamScoreLabel.setFont(new Font("맑은 고딕", Font.BOLD, 13));
+        teamScoreLabel.setForeground(new Color(80, 60, 160));
+        teamScoreLabel.setVisible(false);
+
+        leftHeaderPanel.add(roomInfoLabel);
+        leftHeaderPanel.add(teamScoreLabel);
 
         JPanel rightControlPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         rightControlPanel.setOpaque(false);
@@ -482,6 +547,8 @@ public class ClientGUI extends JFrame {
         timerLabel.setFont(new Font("맑은 고딕", Font.BOLD, 13));
         timerLabel.setForeground(new Color(200, 60, 60));
 
+        changeTeamBtn = new JButton("팀 변경");
+        changeTeamBtn.setVisible(false);
         startBtn = new JButton("게임 시작");
         JButton leaveBtn = new JButton("방 나가기");
 
@@ -489,10 +556,11 @@ public class ClientGUI extends JFrame {
 
         rightControlPanel.add(roundLabel);
         rightControlPanel.add(timerLabel);
+        rightControlPanel.add(changeTeamBtn);
         rightControlPanel.add(startBtn);
         rightControlPanel.add(leaveBtn);
 
-        headerPanel.add(roomInfoLabel, BorderLayout.WEST);
+        headerPanel.add(leftHeaderPanel, BorderLayout.WEST);
         headerPanel.add(rightControlPanel, BorderLayout.EAST);
 
         // 가운데 문제 박스 (시안처럼 네모 테두리)
@@ -504,9 +572,9 @@ public class ClientGUI extends JFrame {
         quizBox.setBackground(Color.WHITE);
         quizBox.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(Color.BLACK, 1),
-                BorderFactory.createEmptyBorder(14, 25, 14, 25)
+                BorderFactory.createEmptyBorder(14, 20, 14, 20)
         ));
-        quizBox.setPreferredSize(new Dimension(500, 235));
+        quizBox.setPreferredSize(new Dimension(620, 235));
 
         quizQuestionLabel = new JLabel("방장이 게임을 시작할 때까지 기다려주세요.", SwingConstants.CENTER);
         quizQuestionLabel.setFont(new Font("맑은 고딕", Font.BOLD, 15));
@@ -515,8 +583,8 @@ public class ClientGUI extends JFrame {
         chosungLabel = new JLabel("ㅅ ㅅ ㅊ ㅂ", SwingConstants.CENTER);
         chosungLabel.setFont(new Font("맑은 고딕", Font.BOLD, 28));
         chosungLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
-        chosungLabel.setMaximumSize(new Dimension(440, 56));
-        chosungLabel.setPreferredSize(new Dimension(440, 56));
+        chosungLabel.setMaximumSize(new Dimension(480, 56));
+        chosungLabel.setPreferredSize(new Dimension(480, 56));
         chosungLabel.setBorder(BorderFactory.createLineBorder(Color.BLACK, 1));
 
         // 힌트 보여주는 창
@@ -526,29 +594,41 @@ public class ClientGUI extends JFrame {
         hintLabel.setBackground(new Color(255, 250, 220));
         hintLabel.setBorder(BorderFactory.createLineBorder(new Color(210, 195, 140), 1));
         hintLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
-        hintLabel.setMaximumSize(new Dimension(440, 28));
-        hintLabel.setPreferredSize(new Dimension(440, 28));
+        hintLabel.setMaximumSize(new Dimension(480, 28));
+        hintLabel.setPreferredSize(new Dimension(480, 28));
 
-        // 입력창 + 입력모드 표시 + 아이템 버튼 2종
-        JPanel inputRow = new JPanel(new FlowLayout(FlowLayout.CENTER, 6, 0));
+        // 입력창 + 입력모드/채팅범위 + 이모티콘 + 아이템 버튼 2종
+        JPanel inputRow = new JPanel(new FlowLayout(FlowLayout.CENTER, 5, 0));
         inputRow.setOpaque(false);
-        inputRow.setMaximumSize(new Dimension(460, 36));
+        inputRow.setMaximumSize(new Dimension(590, 36));
+
+        chatScopeBtn = new JButton("전체");
+        chatScopeBtn.setFont(new Font("맑은 고딕", Font.BOLD, 11));
+        chatScopeBtn.setMargin(new Insets(3, 6, 3, 6));
+        chatScopeBtn.setVisible(false);
 
         inputModeLabel = new JLabel("[채팅]");
         inputModeLabel.setFont(new Font("맑은 고딕", Font.BOLD, 12));
         inputModeLabel.setForeground(new Color(60, 100, 180));
 
-        roomInputField = new JTextField(16);
+        roomInputField = new JTextField(15);
         roomInputField.setFont(new Font("맑은 고딕", Font.PLAIN, 13));
-        roomInputField.setPreferredSize(new Dimension(180, 28));
+        roomInputField.setPreferredSize(new Dimension(170, 28));
+
+        roomEmoticonBtn = new JButton("이모티콘");
+        roomEmoticonBtn.setMargin(new Insets(3, 6, 3, 6));
 
         banItemBtn = new JButton("입력금지");
+        banItemBtn.setMargin(new Insets(3, 6, 3, 6));
         doubleItemBtn = new JButton("점수2배");
+        doubleItemBtn.setMargin(new Insets(3, 6, 3, 6));
         banItemBtn.setEnabled(false);
         doubleItemBtn.setEnabled(false);
 
+        inputRow.add(chatScopeBtn);
         inputRow.add(inputModeLabel);
         inputRow.add(roomInputField);
+        inputRow.add(roomEmoticonBtn);
         inputRow.add(banItemBtn);
         inputRow.add(doubleItemBtn);
 
@@ -582,7 +662,7 @@ public class ClientGUI extends JFrame {
         // 게임방 버튼/입력 액션
         // ===============================
 
-        // 문제 진행 시간이면 정답으로 보내고, 대기/종료/다음문제 대기중엔 채팅으로 보냄
+        // 문제 진행 시간이면 정답으로 보내고, 대기/종료/다음문제 대기중엔 채팅(전체/팀/귓속말)으로 보냄
         roomInputField.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
@@ -593,6 +673,28 @@ public class ClientGUI extends JFrame {
                 if (text.isEmpty() || currentRoomId.isEmpty()) {
                     return;
                 }
+
+                if (!isRoundActive && text.startsWith("/w ")) {
+                    if (trySendWhisper(text)) {
+                        roomInputField.setText("");
+                    }
+                    return;
+                }
+
+                if (!isRoundActive && Protocol.MODE_TEAM.equals(currentRoomMode) && text.startsWith("/t ")) {
+                    String teamMsg = text.substring(3).trim();
+                    if (teamMsg.isEmpty()) {
+                        return;
+                    }
+                    if (Protocol.hasReservedDelims(teamMsg)) {
+                        JOptionPane.showMessageDialog(ClientGUI.this, "입력에 구분자(|, ;, ,)를 사용할 수 없습니다.");
+                        return;
+                    }
+                    clientSocket.sendMessage(Protocol.build(Protocol.TEAM_CHAT, currentRoomId, teamMsg));
+                    roomInputField.setText("");
+                    return;
+                }
+
                 if (Protocol.hasReservedDelims(text)) {
                     JOptionPane.showMessageDialog(ClientGUI.this, "입력에 구분자(|, ;, ,)를 사용할 수 없습니다.");
                     return;
@@ -600,10 +702,41 @@ public class ClientGUI extends JFrame {
 
                 if (isRoundActive) {
                     clientSocket.sendMessage(Protocol.build(Protocol.SUBMIT_ANSWER, currentRoomId, text));
+                } else if (Protocol.MODE_TEAM.equals(currentRoomMode) && isTeamChatMode) {
+                    clientSocket.sendMessage(Protocol.build(Protocol.TEAM_CHAT, currentRoomId, text));
                 } else {
                     clientSocket.sendMessage(Protocol.build(Protocol.CHAT, currentRoomId, text));
                 }
                 roomInputField.setText("");
+            }
+        });
+
+        // 팀전 방 전체/팀 채팅 전환 버튼
+        chatScopeBtn.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                isTeamChatMode = !isTeamChatMode;
+                updateChatScopeButton();
+            }
+        });
+
+        // 게임방 이모티콘 버튼
+        roomEmoticonBtn.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                if (!currentRoomId.isEmpty()) {
+                    showEmoticonPopup(roomEmoticonBtn, currentRoomId);
+                }
+            }
+        });
+
+        // 팀 변경 버튼 (팀전 대기 중에만 동작)
+        changeTeamBtn.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                if (!currentRoomId.isEmpty() && Protocol.MODE_TEAM.equals(currentRoomMode) && !isGamePlaying) {
+                    clientSocket.sendMessage(Protocol.build(Protocol.CHANGE_TEAM, currentRoomId));
+                }
             }
         });
 
@@ -721,8 +854,155 @@ public class ClientGUI extends JFrame {
             inputModeLabel.setText("[정답]");
             inputModeLabel.setForeground(new Color(0, 140, 60));
         } else {
-            inputModeLabel.setText("[채팅]");
-            inputModeLabel.setForeground(new Color(60, 100, 180));
+            updateChatScopeButton();
+        }
+    }
+
+    // 전체 / 팀 채팅 토글 버튼 및 입력 라벨 갱신
+    private void updateChatScopeButton() {
+        boolean isTeamRoom = Protocol.MODE_TEAM.equals(currentRoomMode);
+        chatScopeBtn.setVisible(isTeamRoom);
+        if (!isTeamRoom) {
+            isTeamChatMode = false;
+        }
+        if (isTeamChatMode && isTeamRoom) {
+            chatScopeBtn.setText("팀");
+            chatScopeBtn.setForeground(new Color(180, 60, 140));
+            if (!isRoundActive && !isInputLocked) {
+                inputModeLabel.setText("[팀채팅]");
+                inputModeLabel.setForeground(new Color(180, 60, 140));
+            }
+        } else {
+            chatScopeBtn.setText("전체");
+            chatScopeBtn.setForeground(Color.BLACK);
+            if (!isRoundActive && !isInputLocked) {
+                inputModeLabel.setText("[채팅]");
+                inputModeLabel.setForeground(new Color(60, 100, 180));
+            }
+        }
+    }
+
+    // /w 대상닉네임 내용 형식 파싱 및 WHISPER 전송
+    private boolean trySendWhisper(String rawText) {
+        String[] parts = rawText.split("\\s+", 3);
+        if (parts.length < 3 || parts[1].trim().isEmpty() || parts[2].trim().isEmpty()) {
+            JOptionPane.showMessageDialog(this, "귓속말 사용법: /w 대상닉네임 내용");
+            return false;
+        }
+        String target = parts[1].trim();
+        String msg = parts[2].trim();
+        if (target.equals(myNickname)) {
+            JOptionPane.showMessageDialog(this, "본인에게는 귓속말을 보낼 수 없습니다.");
+            return false;
+        }
+        if (Protocol.hasReservedDelims(target) || Protocol.hasReservedDelims(msg)) {
+            JOptionPane.showMessageDialog(this, "입력에 구분자(|, ;, ,)를 사용할 수 없습니다.");
+            return false;
+        }
+        clientSocket.sendMessage(Protocol.build(Protocol.WHISPER, target, msg));
+        return true;
+    }
+
+    // 이모티콘 2x3 선택 팝업 열기
+    private void showEmoticonPopup(Component invoker, final String targetRoomId) {
+        final JPopupMenu popup = new JPopupMenu();
+        JPanel grid = new JPanel(new GridLayout(2, 3, 6, 6));
+        grid.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
+        grid.setBackground(Color.WHITE);
+
+        for (int i = 0; i < EmoticonManager.EMOTICON_IDS.length; i++) {
+            final String emoticonId = EmoticonManager.EMOTICON_IDS[i];
+            String label = EmoticonManager.EMOTICON_LABELS[i];
+            ImageIcon icon = EmoticonManager.getIcon(emoticonId, 36);
+
+            JButton btn = new JButton(icon != null ? null : label);
+            if (icon != null) {
+                btn.setIcon(icon);
+            }
+            btn.setToolTipText(label);
+            btn.setPreferredSize(new Dimension(52, 52));
+            btn.setFocusPainted(false);
+            btn.addActionListener(new ActionListener() {
+                @Override
+                public void actionPerformed(ActionEvent e) {
+                    popup.setVisible(false);
+                    clientSocket.sendMessage(Protocol.build(Protocol.EMOTICON, targetRoomId, emoticonId));
+                }
+            });
+            grid.add(btn);
+        }
+
+        popup.add(grid);
+        popup.show(invoker, 0, -135);
+    }
+
+    // 로비 JTextPane에 색상 텍스트 추가
+    private void appendLobbyText(String text, Color color) {
+        try {
+            StyledDocument doc = lobbyChatPane.getStyledDocument();
+            SimpleAttributeSet attrs = new SimpleAttributeSet();
+            StyleConstants.setForeground(attrs, color);
+            StyleConstants.setFontFamily(attrs, "맑은 고딕");
+            StyleConstants.setFontSize(attrs, 12);
+            doc.insertString(doc.getLength(), text + "\n", attrs);
+            lobbyChatPane.setCaretPosition(doc.getLength());
+        } catch (Exception ignored) {
+        }
+    }
+
+    // 로비 JTextPane에 이모티콘 이미지 추가
+    private void appendLobbyEmoticon(String sender, String emoticonId) {
+        try {
+            StyledDocument doc = lobbyChatPane.getStyledDocument();
+            SimpleAttributeSet attrs = new SimpleAttributeSet();
+            StyleConstants.setForeground(attrs, Color.BLACK);
+            StyleConstants.setFontFamily(attrs, "맑은 고딕");
+            StyleConstants.setFontSize(attrs, 12);
+            doc.insertString(doc.getLength(), sender + " : ", attrs);
+
+            ImageIcon icon = EmoticonManager.getIcon(emoticonId, 32);
+            if (icon != null) {
+                lobbyChatPane.setCaretPosition(doc.getLength());
+                lobbyChatPane.insertIcon(icon);
+                doc.insertString(doc.getLength(), "\n", attrs);
+            } else {
+                doc.insertString(doc.getLength(), "[이모티콘: " + EmoticonManager.getLabel(emoticonId) + "]\n", attrs);
+            }
+            lobbyChatPane.setCaretPosition(doc.getLength());
+        } catch (Exception ignored) {
+        }
+    }
+
+    // 팀전 방 상단 RED vs BLUE 점수 합계 갱신
+    private void updateTeamScoreDisplay() {
+        boolean isTeamRoom = Protocol.MODE_TEAM.equals(currentRoomMode);
+        teamScoreLabel.setVisible(isTeamRoom);
+        if (!isTeamRoom) {
+            return;
+        }
+        int redTotal = 0;
+        int blueTotal = 0;
+        for (int i = 0; i < 4; i++) {
+            String name = userCards[i].getUserName();
+            if (!name.isEmpty()) {
+                int sc = userCards[i].getScoreValue();
+                if (Protocol.TEAM_RED.equals(userCards[i].getTeam())) {
+                    redTotal += sc;
+                } else if (Protocol.TEAM_BLUE.equals(userCards[i].getTeam())) {
+                    blueTotal += sc;
+                }
+            }
+        }
+        teamScoreLabel.setText("RED " + redTotal + " : " + blueTotal + " BLUE");
+    }
+
+    // 특정 유저 찾아서 이모티콘 말풍선 띄우기
+    public void showUserEmoticonBubble(String nickname, String emoticonId) {
+        for (int i = 0; i < 4; i++) {
+            if (nickname.equals(userCards[i].getUserName())) {
+                userCards[i].showEmoticonBubble(emoticonId);
+                return;
+            }
         }
     }
 
@@ -737,11 +1017,14 @@ public class ClientGUI extends JFrame {
     }
 
     // ===============================
-    // 유저 1명 카드 (말풍선 + 아이콘 + 상태)
+    // 유저 1명 카드 (말풍선 + 아이콘 + 상태 + 팀 색상)
     // ===============================
     private class UserCard extends JPanel {
         private String userName = "";
+        private String team = Protocol.TEAM_NONE;
+        private int scoreValue = 0;
         private String currentBubbleType = "";
+        private JPanel bodyPanel;
         private JLabel bubbleLabel;
         private JLabel nameLabel;
         private JLabel scoreLabel;
@@ -765,9 +1048,21 @@ public class ClientGUI extends JFrame {
             bubbleBox.add(bubbleLabel, BorderLayout.SOUTH);
 
             // 2) 사람 아이콘 + 닉네임 + 점수 박스
-            JPanel bodyPanel = new JPanel(new BorderLayout(0, 4));
+            bodyPanel = new JPanel(new BorderLayout(0, 4));
             bodyPanel.setBackground(Color.WHITE);
             bodyPanel.setBorder(BorderFactory.createLineBorder(new Color(190, 190, 190), 1));
+            bodyPanel.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+
+            // 다른 유저 카드 클릭 시 입력창에 '/w 닉네임 ' 자동 채우기
+            bodyPanel.addMouseListener(new MouseAdapter() {
+                @Override
+                public void mouseClicked(MouseEvent e) {
+                    if (!userName.isEmpty() && !userName.equals(myNickname) && !isRoundActive && !isInputLocked) {
+                        roomInputField.setText("/w " + userName + " ");
+                        roomInputField.requestFocusInWindow();
+                    }
+                }
+            });
 
             iconPanel = new PersonIconPanel();
             bodyPanel.add(iconPanel, BorderLayout.CENTER);
@@ -802,6 +1097,7 @@ public class ClientGUI extends JFrame {
                 @Override
                 public void actionPerformed(ActionEvent e) {
                     bubbleLabel.setVisible(false);
+                    bubbleLabel.setIcon(null);
                     currentBubbleType = "";
                 }
             });
@@ -812,16 +1108,44 @@ public class ClientGUI extends JFrame {
             return userName;
         }
 
-        public void setUser(String name, String score, String state) {
+        public String getTeam() {
+            return team;
+        }
+
+        public int getScoreValue() {
+            return scoreValue;
+        }
+
+        public void setUser(String name, String score, String state, String team) {
             // 다른 사람으로 자리 바뀐 경우에만 말풍선 지움 (점수만 바뀔 땐 말풍선 유지)
             if (!this.userName.equals(name)) {
                 bubbleLabel.setVisible(false);
+                bubbleLabel.setIcon(null);
                 bubbleTimer.stop();
+                currentBubbleType = "";
             }
             this.userName = name;
-            Boolean isHost = "HOST".equals(state);
+            this.team = (team == null || team.isEmpty()) ? Protocol.TEAM_NONE : team;
+            try {
+                this.scoreValue = Integer.parseInt(score);
+            } catch (NumberFormatException ignored) {
+                this.scoreValue = 0;
+            }
+
+            boolean isHost = "HOST".equals(state);
             String hostMark = isHost ? "[방장] " : "";
-            nameLabel.setText(hostMark + name);
+            String teamMark = "";
+            if (Protocol.TEAM_RED.equals(this.team)) {
+                teamMark = "[RED] ";
+                bodyPanel.setBorder(BorderFactory.createLineBorder(new Color(220, 80, 80), 2));
+            } else if (Protocol.TEAM_BLUE.equals(this.team)) {
+                teamMark = "[BLUE] ";
+                bodyPanel.setBorder(BorderFactory.createLineBorder(new Color(70, 120, 220), 2));
+            } else {
+                bodyPanel.setBorder(BorderFactory.createLineBorder(new Color(190, 190, 190), 1));
+            }
+
+            nameLabel.setText(teamMark + hostMark + name);
             scoreLabel.setText(score + "점");
             iconPanel.setOccupied(true);
 
@@ -838,11 +1162,16 @@ public class ClientGUI extends JFrame {
 
         public void clearUser() {
             this.userName = "";
+            this.team = Protocol.TEAM_NONE;
+            this.scoreValue = 0;
+            this.currentBubbleType = "";
             nameLabel.setText("-");
             scoreLabel.setText("");
             statusLabel.setText("");
+            bodyPanel.setBorder(BorderFactory.createLineBorder(new Color(190, 190, 190), 1));
             iconPanel.setOccupied(false);
             bubbleLabel.setVisible(false);
+            bubbleLabel.setIcon(null);
             bubbleTimer.stop();
         }
 
@@ -851,6 +1180,11 @@ public class ClientGUI extends JFrame {
         }
 
         public void setScoreText(String score) {
+            try {
+                this.scoreValue = Integer.parseInt(score);
+            } catch (NumberFormatException ignored) {
+                this.scoreValue = 0;
+            }
             scoreLabel.setText(score + "점");
         }
 
@@ -858,14 +1192,37 @@ public class ClientGUI extends JFrame {
         public void clearTypingBubble() {
             if ("TYPING".equals(currentBubbleType)) {
                 bubbleLabel.setVisible(false);
+                bubbleLabel.setIcon(null);
                 bubbleTimer.stop();
                 currentBubbleType = "";
             }
         }
 
-        // 채팅 / 정답 / 오답 / 아이템 / 타이핑에 따라 말풍선 색깔이랑 문구 다르게 띄움
+        // 이모티콘 이미지 말풍선 출력
+        public void showEmoticonBubble(String emoticonId) {
+            this.currentBubbleType = "EMOTICON";
+            ImageIcon icon = EmoticonManager.getIcon(emoticonId, 42);
+            if (icon != null) {
+                bubbleLabel.setText("");
+                bubbleLabel.setIcon(icon);
+            } else {
+                bubbleLabel.setIcon(null);
+                bubbleLabel.setText("[" + EmoticonManager.getLabel(emoticonId) + "]");
+            }
+            bubbleLabel.setBackground(Color.WHITE);
+            bubbleLabel.setForeground(Color.BLACK);
+            bubbleLabel.setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createLineBorder(new Color(150, 150, 150), 1),
+                    BorderFactory.createEmptyBorder(2, 6, 2, 6)
+            ));
+            bubbleLabel.setVisible(true);
+            bubbleTimer.restart();
+        }
+
+        // 채팅 / 팀채팅 / 귓속말 / 정답 / 오답 / 아이템 / 타이핑에 따라 말풍선 색깔이랑 문구 다르게 띄움
         public void showBubble(String type, String text) {
             this.currentBubbleType = type;
+            bubbleLabel.setIcon(null);
             if ("CORRECT".equals(type)) {
                 bubbleLabel.setText("<html><center>★ 정답! ★<br>" + text + "</center></html>");
                 bubbleLabel.setBackground(new Color(200, 245, 200));
@@ -893,6 +1250,33 @@ public class ClientGUI extends JFrame {
                         BorderFactory.createLineBorder(new Color(220, 150, 40), 1),
                         BorderFactory.createEmptyBorder(5, 6, 5, 6)
                 ));
+            } else if ("WHISPER".equals(type)) {
+                bubbleLabel.setText("[귓속말] " + text);
+                bubbleLabel.setBackground(new Color(242, 230, 255));
+                bubbleLabel.setForeground(new Color(110, 40, 170));
+                bubbleLabel.setFont(new Font("맑은 고딕", Font.PLAIN, 12));
+                bubbleLabel.setBorder(BorderFactory.createCompoundBorder(
+                        BorderFactory.createLineBorder(new Color(150, 90, 210), 1),
+                        BorderFactory.createEmptyBorder(5, 6, 5, 6)
+                ));
+            } else if ("TEAM_CHAT".equals(type)) {
+                bubbleLabel.setText("[팀] " + text);
+                if (Protocol.TEAM_RED.equals(this.team)) {
+                    bubbleLabel.setBackground(new Color(255, 235, 235));
+                    bubbleLabel.setForeground(new Color(180, 40, 40));
+                    bubbleLabel.setBorder(BorderFactory.createCompoundBorder(
+                            BorderFactory.createLineBorder(new Color(220, 80, 80), 1),
+                            BorderFactory.createEmptyBorder(5, 6, 5, 6)
+                    ));
+                } else {
+                    bubbleLabel.setBackground(new Color(230, 242, 255));
+                    bubbleLabel.setForeground(new Color(40, 90, 190));
+                    bubbleLabel.setBorder(BorderFactory.createCompoundBorder(
+                            BorderFactory.createLineBorder(new Color(70, 120, 220), 1),
+                            BorderFactory.createEmptyBorder(5, 6, 5, 6)
+                    ));
+                }
+                bubbleLabel.setFont(new Font("맑은 고딕", Font.BOLD, 12));
             } else if ("TYPING".equals(type)) {
                 bubbleLabel.setText("입력중: " + text);
                 bubbleLabel.setBackground(new Color(245, 245, 245));
@@ -981,38 +1365,58 @@ public class ClientGUI extends JFrame {
         String[] rooms = roomData.split(Protocol.LIST_DELIM);
         for (String room : rooms) {
             String[] info = room.split(Protocol.ITEM_DELIM);
-            if (info.length >= 5) {
-                roomTableModel.addRow(new Object[]{info[0], info[1], info[2], info[3], info[4]});
+            if (info.length >= 6) {
+                String modeText = Protocol.MODE_TEAM.equals(info[5]) || "팀전".equals(info[5]) ? "팀전" : "개인전";
+                roomTableModel.addRow(new Object[]{info[0], info[1], info[2], info[3], info[4], modeText});
+            } else if (info.length >= 5) {
+                roomTableModel.addRow(new Object[]{info[0], info[1], info[2], info[3], info[4], "개인전"});
             } else if (info.length >= 4) {
-                roomTableModel.addRow(new Object[]{info[0], info[1], info[2], info[3], "공개"});
+                roomTableModel.addRow(new Object[]{info[0], info[1], info[2], info[3], "공개", "개인전"});
             } else if (info.length >= 3) {
-                roomTableModel.addRow(new Object[]{info[0], info[1], info[2], "대기중", "공개"});
+                roomTableModel.addRow(new Object[]{info[0], info[1], info[2], "대기중", "공개", "개인전"});
             }
         }
     }
 
     public void appendChatMessage(String sender, String message) {
         if (currentRoomId.isEmpty()) {
-            lobbyChatArea.append(sender + " : " + message + "\n");
-            lobbyChatArea.setCaretPosition(lobbyChatArea.getDocument().getLength());
+            appendLobbyText(sender + " : " + message, Color.BLACK);
         } else {
             showUserBubble(sender, "CHAT", message);
         }
     }
 
     public void onEnterRoomSuccess(String roomId, String roomTitle) {
+        onEnterRoomSuccess(roomId, roomTitle, pendingRoomMode);
+    }
+
+    public void onEnterRoomSuccess(String roomId, String roomTitle, String roomMode) {
         currentRoomId = roomId;
         currentRoomTitle = roomTitle;
+        if (roomMode != null && !roomMode.trim().isEmpty()) {
+            currentRoomMode = Protocol.MODE_TEAM.equals(roomMode) || "팀전".equals(roomMode)
+                    ? Protocol.MODE_TEAM : Protocol.MODE_SOLO;
+        } else {
+            currentRoomMode = pendingRoomMode;
+        }
         currentHost = "";
+        myTeam = Protocol.TEAM_NONE;
         currentRound = 0;
         isGamePlaying = false;
         isReady = false;
         isInputLocked = false;
+        isTeamChatMode = false;
         lastSentTyping = "";
         stopNextRoundTimer();
         setRoundInputMode(false);
 
-        roomInfoLabel.setText("[" + roomId + "] " + roomTitle);
+        boolean isTeamRoom = Protocol.MODE_TEAM.equals(currentRoomMode);
+        roomInfoLabel.setText("[" + roomId + "] " + roomTitle + (isTeamRoom ? " (팀전)" : " (개인전)"));
+        changeTeamBtn.setVisible(isTeamRoom);
+        changeTeamBtn.setEnabled(isTeamRoom);
+        updateTeamScoreDisplay();
+        updateChatScopeButton();
+
         roundLabel.setText("대기중");
         timerLabel.setText("0초");
         quizQuestionLabel.setText("방장이 게임을 시작할 때까지 기다려주세요.");
@@ -1038,14 +1442,20 @@ public class ClientGUI extends JFrame {
     public void onLeaveRoomSuccess() {
         currentRoomId = "";
         currentRoomTitle = "";
+        currentRoomMode = Protocol.MODE_SOLO;
+        pendingRoomMode = Protocol.MODE_SOLO;
         currentHost = "";
+        myTeam = Protocol.TEAM_NONE;
         currentRound = 0;
         isGamePlaying = false;
         isReady = false;
         isInputLocked = false;
+        isTeamChatMode = false;
         lastSentTyping = "";
         stopNextRoundTimer();
         roomInputField.setEnabled(true);
+        changeTeamBtn.setVisible(false);
+        teamScoreLabel.setVisible(false);
         setRoundInputMode(false);
         for (int i = 0; i < 4; i++) {
             userCards[i].clearUser();
@@ -1059,28 +1469,44 @@ public class ClientGUI extends JFrame {
             for (int i = 0; i < 4; i++) {
                 userCards[i].clearUser();
             }
+            updateTeamScoreDisplay();
             return;
         }
 
         String[] users = userData.split(Protocol.LIST_DELIM);
         int count = 0;
+        boolean hasTeamInfo = false;
         for (int i = 0; i < users.length && i < 4; i++) {
             String[] info = users[i].split(Protocol.ITEM_DELIM);
             if (info.length >= 3) {
                 String name = info[0];
                 String score = info[1];
                 String state = info[2];
+                String team = info.length >= 4 ? info[3] : Protocol.TEAM_NONE;
 
+                if (Protocol.TEAM_RED.equals(team) || Protocol.TEAM_BLUE.equals(team)) {
+                    hasTeamInfo = true;
+                }
                 if ("HOST".equals(state)) {
                     currentHost = name;
                 }
                 if (name.equals(myNickname)) {
                     isReady = "READY".equals(state);
+                    myTeam = team;
                 }
 
-                userCards[count].setUser(name, score, state);
+                userCards[count].setUser(name, score, state, team);
                 count++;
             }
+        }
+
+        // 서버가 팀 정보를 내려주면 방 모드를 팀전으로 동기화
+        if (hasTeamInfo && !Protocol.MODE_TEAM.equals(currentRoomMode)) {
+            currentRoomMode = Protocol.MODE_TEAM;
+            roomInfoLabel.setText("[" + currentRoomId + "] " + currentRoomTitle + " (팀전)");
+            changeTeamBtn.setVisible(true);
+            changeTeamBtn.setEnabled(!isGamePlaying);
+            updateChatScopeButton();
         }
 
         // 남은 빈 칸만 비워주기
@@ -1088,6 +1514,7 @@ public class ClientGUI extends JFrame {
             userCards[i].clearUser();
         }
 
+        updateTeamScoreDisplay();
         updateStartButtonState();
     }
 
@@ -1097,7 +1524,9 @@ public class ClientGUI extends JFrame {
         for (int i = 0; i < 4; i++) {
             String name = userCards[i].getUserName();
             if (!name.isEmpty()) {
-                userCards[i].nameLabel.setText((name.equals(currentHost) ? "[방장] " : "") + name);
+                String team = userCards[i].getTeam();
+                String teamMark = Protocol.TEAM_RED.equals(team) ? "[RED] " : (Protocol.TEAM_BLUE.equals(team) ? "[BLUE] " : "");
+                userCards[i].nameLabel.setText(teamMark + (name.equals(currentHost) ? "[방장] " : "") + name);
             }
         }
         updateStartButtonState();
@@ -1159,6 +1588,7 @@ public class ClientGUI extends JFrame {
         roomInputField.setEnabled(true);
         setRoundInputMode(false);
         startBtn.setEnabled(false);
+        changeTeamBtn.setEnabled(false);
         banItemBtn.setEnabled(true);
         doubleItemBtn.setEnabled(true);
         quizQuestionLabel.setText("곧 문제가 시작됩니다...");
@@ -1171,6 +1601,7 @@ public class ClientGUI extends JFrame {
                 userCards[i].setStatusText("도전중");
             }
         }
+        updateTeamScoreDisplay();
     }
 
     public void onStartFail(String reason) {
@@ -1251,6 +1682,7 @@ public class ClientGUI extends JFrame {
                 }
             }
         }
+        updateTeamScoreDisplay();
     }
 
     public void onGameOver(String scoreData) {
@@ -1270,6 +1702,7 @@ public class ClientGUI extends JFrame {
         hintLabel.setText("힌트: 문제 시작 후 일정 시간이 지나면 공개됩니다.");
         banItemBtn.setEnabled(false);
         doubleItemBtn.setEnabled(false);
+        changeTeamBtn.setEnabled(Protocol.MODE_TEAM.equals(currentRoomMode));
 
         for (int i = 0; i < 4; i++) {
             String name = userCards[i].getUserName();
@@ -1279,18 +1712,41 @@ public class ClientGUI extends JFrame {
         }
         updateStartButtonState();
 
-        // 최종 순위 정리해서 결과 팝업 띄우기
-        String resultText = "최종 순위\n\n";
+        // 최종 순위 정리해서 결과 팝업 띄우기 (팀전이면 팀 승패도 함께 표시)
+        StringBuilder resultText = new StringBuilder();
+        if (Protocol.MODE_TEAM.equals(currentRoomMode)) {
+            int redTotal = 0;
+            int blueTotal = 0;
+            for (int i = 0; i < 4; i++) {
+                if (!userCards[i].getUserName().isEmpty()) {
+                    if (Protocol.TEAM_RED.equals(userCards[i].getTeam())) {
+                        redTotal += userCards[i].getScoreValue();
+                    } else if (Protocol.TEAM_BLUE.equals(userCards[i].getTeam())) {
+                        blueTotal += userCards[i].getScoreValue();
+                    }
+                }
+            }
+            if (redTotal > blueTotal) {
+                resultText.append("★ RED 팀 승리! ★\n");
+            } else if (blueTotal > redTotal) {
+                resultText.append("★ BLUE 팀 승리! ★\n");
+            } else {
+                resultText.append("★ 무승부! ★\n");
+            }
+            resultText.append("RED ").append(redTotal).append("점  vs  BLUE ").append(blueTotal).append("점\n\n");
+        }
+
+        resultText.append("최종 순위\n\n");
         if (scoreData != null && !scoreData.trim().isEmpty()) {
             String[] users = scoreData.split(Protocol.LIST_DELIM);
             for (int i = 0; i < users.length; i++) {
                 String[] info = users[i].split(Protocol.ITEM_DELIM);
                 if (info.length >= 2) {
-                    resultText = resultText + (i + 1) + "등: " + info[0] + " (" + info[1] + "점)\n";
+                    resultText.append(i + 1).append("등: ").append(info[0]).append(" (").append(info[1]).append("점)\n");
                 }
             }
         }
-        JOptionPane.showMessageDialog(this, resultText, "게임 종료", JOptionPane.INFORMATION_MESSAGE);
+        JOptionPane.showMessageDialog(this, resultText.toString(), "게임 종료", JOptionPane.INFORMATION_MESSAGE);
     }
 
     public void onItemApplied(String user, String itemType, String target) {
@@ -1341,6 +1797,40 @@ public class ClientGUI extends JFrame {
         showUserBubble(userName, "TYPING", text);
     }
 
+    public void onTeamChatReceived(String sender, String message) {
+        if (!currentRoomId.isEmpty()) {
+            showUserBubble(sender, "TEAM_CHAT", message);
+        }
+    }
+
+    public void onWhisperReceived(String sender, String message) {
+        if (currentRoomId.isEmpty()) {
+            appendLobbyText("[귓속말] " + sender + " -> 나: " + message, new Color(110, 40, 170));
+        } else {
+            showUserBubble(sender, "WHISPER", message);
+        }
+    }
+
+    public void onWhisperSent(String target, String message) {
+        if (currentRoomId.isEmpty()) {
+            appendLobbyText("[귓속말] 나 -> " + target + ": " + message, new Color(110, 40, 170));
+        } else {
+            showUserBubble(myNickname, "WHISPER", "-> " + target + ": " + message);
+        }
+    }
+
+    public void onWhisperFail(String reason) {
+        JOptionPane.showMessageDialog(this, reason);
+    }
+
+    public void onEmoticonReceived(String sender, String emoticonId) {
+        if (currentRoomId.isEmpty()) {
+            appendLobbyEmoticon(sender, emoticonId);
+        } else {
+            showUserEmoticonBubble(sender, emoticonId);
+        }
+    }
+
     // 서버와 연결이 예기치 않게 끊어졌을 때 로그인 화면으로 복귀
     public void onConnectionLost() {
         if (!isConnected) {
@@ -1349,14 +1839,20 @@ public class ClientGUI extends JFrame {
         isConnected = false;
         currentRoomId = "";
         currentRoomTitle = "";
+        currentRoomMode = Protocol.MODE_SOLO;
+        pendingRoomMode = Protocol.MODE_SOLO;
         currentHost = "";
+        myTeam = Protocol.TEAM_NONE;
         currentRound = 0;
         isGamePlaying = false;
         isReady = false;
         isInputLocked = false;
+        isTeamChatMode = false;
         lastSentTyping = "";
         stopNextRoundTimer();
         roomInputField.setEnabled(true);
+        changeTeamBtn.setVisible(false);
+        teamScoreLabel.setVisible(false);
         setRoundInputMode(false);
         roomTableModel.setRowCount(0);
         for (int i = 0; i < 4; i++) {

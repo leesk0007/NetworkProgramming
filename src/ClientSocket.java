@@ -118,10 +118,11 @@ public class ClientSocket {
                         }
                         break;
 
-                    case Protocol.ROOM_OK: // 방 입장/생성 성공 -> 게임방 화면으로 전환 (ROOM_OK|방번호|방제목) <- 게임방 화면은 아직 미구현
+                    case Protocol.ROOM_OK: // 방 입장/생성 성공 -> 게임방 화면으로 전환 (ROOM_OK|방번호|방제목(|모드))
                         String roomId = tokens.length > 1 ? tokens[1] : "";
                         String roomTitle = tokens.length > 2 ? tokens[2] : "";
-                        gui.onEnterRoomSuccess(roomId, roomTitle);
+                        String roomMode = tokens.length > 3 ? tokens[3] : "";
+                        gui.onEnterRoomSuccess(roomId, roomTitle, roomMode);
                         break;
 
                     case Protocol.ROOM_FAIL: // 방 입장 실패 알림 - 이미 꽉차있거나, 방이 없어졌을때?
@@ -223,6 +224,35 @@ public class ClientSocket {
                         if (tokens.length >= 2) {
                             String typingText = tokens.length >= 3 ? tokens[2] : "";
                             gui.onTypingShare(tokens[1], typingText);
+                        }
+                        break;
+
+                    case Protocol.TEAM_CHAT: // 팀 전용 채팅 (TEAM_CHAT|발신자|내용)
+                        if (tokens.length >= 3) {
+                            gui.onTeamChatReceived(tokens[1], tokens[2]);
+                        }
+                        break;
+
+                    case Protocol.WHISPER: // 귓속말 수신 (WHISPER|발신자|내용)
+                        if (tokens.length >= 3) {
+                            gui.onWhisperReceived(tokens[1], tokens[2]);
+                        }
+                        break;
+
+                    case Protocol.WHISPER_OK: // 귓속말 전송 확인 (WHISPER_OK|대상|내용)
+                        if (tokens.length >= 3) {
+                            gui.onWhisperSent(tokens[1], tokens[2]);
+                        }
+                        break;
+
+                    case Protocol.WHISPER_FAIL: // 귓속말 전송 실패
+                        String whisperFail = tokens.length > 1 ? tokens[1] : "귓속말을 보낼 수 없습니다.";
+                        gui.onWhisperFail(whisperFail);
+                        break;
+
+                    case Protocol.EMOTICON: // 이모티콘 수신 (EMOTICON|발신자|이모티콘ID)
+                        if (tokens.length >= 3) {
+                            gui.onEmoticonReceived(tokens[1], tokens[2]);
                         }
                         break;
 
