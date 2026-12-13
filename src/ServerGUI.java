@@ -550,11 +550,6 @@ public class ServerGUI extends JFrame {
 			return ServerProtocol.TEAM_BLUE;
 		}
 
-		// 팀 점수 메시지 생성
-		String getTeamScore() {
-			return ServerProtocol.TEAM_SCORE + "|" + redScore + "|" + blueScore;
-		}
-
 		// 팀 바꾸기
 		synchronized String changeTeam(ClientHandler c) {
 			if (!mode.equals(ServerProtocol.MODE_TEAM)) {
@@ -669,8 +664,8 @@ public class ServerGUI extends JFrame {
 			broadcasting(getUserList());
 			broadcasting(ServerProtocol.SCORE_SYNC + "|" + getScoreList());
 			printDisplay("[" + id + "번 방] 정답: " + c.uid + " +" + point + "점 (" + getScoreList() + ")");
+			// 팀 점수는 클라이언트가 개인 점수로 계산하니까 서버 로그에만 출력
 			if (mode.equals(ServerProtocol.MODE_TEAM)) {
-				broadcasting(getTeamScore());
 				printDisplay("[" + id + "번 방] 팀 점수: RED " + redScore + " / BLUE " + blueScore);
 			}
 		}
@@ -1287,9 +1282,6 @@ public class ServerGUI extends JFrame {
 			room.blueScore = 0;
 
 			room.broadcasting(ServerProtocol.START_OK);
-			if (room.mode.equals(ServerProtocol.MODE_TEAM)) {
-				room.broadcasting(room.getTeamScore());
-			}
 			sendRoomList();
 			printDisplay("[" + room.id + "번 방] 게임 시작");
 
@@ -1443,6 +1435,11 @@ public class ServerGUI extends JFrame {
 								break;
 							}
 							total = total + nRead;
+						}
+						// 중간에 끊겨서 덜 받았으면 전달 안 함
+						if (total < data.length) {
+							printDisplay("파일 받는 중 끊김: " + cm.message + " (" + total + "/" + data.length + ")");
+							break;
 						}
 						if (owner != null) {
 							owner.sendFile(cm, data);
