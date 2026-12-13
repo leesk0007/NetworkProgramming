@@ -14,6 +14,13 @@ public final class Protocol {
     public static final String ITEM_BAN_INPUT = "BAN_INPUT";
     public static final String ITEM_DOUBLE_SCORE = "DOUBLE_SCORE";
 
+    // 방 모드 및 팀 종류
+    public static final String MODE_SOLO = "SOLO";
+    public static final String MODE_TEAM = "TEAM";
+    public static final String TEAM_NONE = "NONE";
+    public static final String TEAM_RED = "RED";
+    public static final String TEAM_BLUE = "BLUE";
+
     // 명령어
     // 1. 닉네임 설정
     public static final String SET_NAME = "SET_NAME"; // 클 -> 서: SET_NAME|닉네임
@@ -23,16 +30,17 @@ public final class Protocol {
 
     // 2. 방
     public static final String REQ_ROOM_LIST = "REQ_ROOM_LIST"; // 클 -> 서: REQ_ROOM_LIST
-    public static final String RES_ROOM_LIST = "RES_ROOM_LIST"; // 서 -> 클: RES_ROOM_LIST|방번호,방제목,현재인원/최대인원,상태,공개여부;...
-    public static final String CREATE_ROOM = "CREATE_ROOM"; // 클 -> 서: CREATE_ROOM|방제목(|비밀번호)
+    public static final String RES_ROOM_LIST = "RES_ROOM_LIST"; // 서 -> 클: RES_ROOM_LIST|방번호,방제목,현재인원/최대인원,상태,공개여부,모드;...
+    public static final String CREATE_ROOM = "CREATE_ROOM"; // 클 -> 서: CREATE_ROOM|방제목|비밀번호|모드
     public static final String ENTER_ROOM = "ENTER_ROOM"; // 클 -> 서: ENTER_ROOM|방번호(|비밀번호)
-    public static final String ROOM_OK = "ROOM_OK"; // 서 -> 클: ROOM_OK|방번호|방제목
+    public static final String ROOM_OK = "ROOM_OK"; // 서 -> 클: ROOM_OK|방번호|방제목(|모드)
     public static final String ROOM_FAIL = "ROOM_FAIL"; // 서 -> 클: ROOM_FAIL|실패사유
     public static final String LEAVE_ROOM = "LEAVE_ROOM"; // 클 -> 서: LEAVE_ROOM|방번호
     public static final String LEAVE_OK = "LEAVE_OK"; // 서 -> 클: LEAVE_OK
-    public static final String USER_LIST = "USER_LIST"; // 서 -> 클: USER_LIST|닉네임,점수,상태;닉네임,점수,상태
+    public static final String USER_LIST = "USER_LIST"; // 서 -> 클: USER_LIST|닉네임,점수,상태,팀;닉네임,점수,상태,팀
     public static final String HOST_CHANGE = "HOST_CHANGE"; // 서 -> 클: HOST_CHANGE|새방장닉네임
     public static final String READY = "READY"; // 클 -> 서: READY|방번호
+    public static final String CHANGE_TEAM = "CHANGE_TEAM"; // 클 -> 서: CHANGE_TEAM|방번호
 
     // 3. 퀴즈
     public static final String GAME_START = "GAME_START"; // 클 -> 서: GAME_START|방번호
@@ -53,6 +61,11 @@ public final class Protocol {
     public static final String TIMER_TICK = "TIMER_TICK"; // 서 -> 클: TIMER_TICK|남은초
     public static final String HINT_OPEN = "HINT_OPEN"; // 서 -> 클: HINT_OPEN|힌트단계|힌트내용
     public static final String CHAT = "CHAT"; // 클 -> 서: CHAT|방번호|내용, 서 -> 클: CHAT|발신자닉네임|내용
+    public static final String TEAM_CHAT = "TEAM_CHAT"; // 클 -> 서: TEAM_CHAT|방번호|내용, 서 -> 클: TEAM_CHAT|발신자닉네임|내용
+    public static final String WHISPER = "WHISPER"; // 클 -> 서: WHISPER|대상닉네임|내용, 서 -> 클: WHISPER|발신자닉네임|내용
+    public static final String WHISPER_OK = "WHISPER_OK"; // 서 -> 클: WHISPER_OK|대상닉네임|내용
+    public static final String WHISPER_FAIL = "WHISPER_FAIL"; // 서 -> 클: WHISPER_FAIL|실패사유
+    public static final String EMOTICON = "EMOTICON"; // 클 -> 서: EMOTICON|방번호|이모티콘ID, 서 -> 클: EMOTICON|발신자닉네임|이모티콘ID
     public static final String USE_ITEM = "USE_ITEM"; // 클 -> 서: USE_ITEM|방번호|아이템종류|대상유저
     public static final String ITEM_APPLIED = "ITEM_APPLIED"; // 서 -> 클: ITEM_APPLIED|사용자닉네임|아이템종류|대상유저
     public static final String ITEM_FAIL = "ITEM_FAIL"; // 서 -> 클: ITEM_FAIL|실패사유
