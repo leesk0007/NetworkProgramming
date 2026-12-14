@@ -2,7 +2,7 @@ import java.io.Serializable;
 
 import javax.swing.ImageIcon;
 
-// 서버, 클라이언트가 주고받는 메시지 객체 (10장 일반화된 채팅의 ChatMsg)
+// 서버, 클라이언트가 주고받는 메시지 객체
 public class ChatMsg implements Serializable {
 	public final static int MODE_LOGIN = 0x1;
 	public final static int MODE_LOGOUT = 0x2;

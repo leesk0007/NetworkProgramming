@@ -10,7 +10,7 @@ import java.awt.*;
 import java.awt.event.*;
 import java.util.ArrayList;
 import java.io.File;
-import javax.swing.filechooser.FileNameExtensionFilter;
+import java.io.InputStream;
 
 public class ClientGUI extends JFrame {
 
@@ -77,6 +77,8 @@ public class ClientGUI extends JFrame {
 
     // 사진, 효과음 파일은 따로 연결한 ObjSocket 으로 주고받음 (포트+1, ChatMsg 객체)
     private ObjSocket objSocket;
+    private String serverIp = SERVER_IP;
+    private int serverPort = SERVER_PORT;
     private static final String[] SOUND_IDS = {"ding", "clap", "boo"};
     private static final String[] SOUND_NAMES = {"딩동", "박수", "우우"};
     private JButton banItemBtn;
@@ -153,6 +155,41 @@ public class ClientGUI extends JFrame {
         inputPanel.add(nicknameLabel);
         inputPanel.add(nicknameField);
 
+        // 서버 주소, 포트 입력 (처음 값은 기본값)
+        JLabel ipLabel = new JLabel("서버 IP");
+        ipLabel.setFont(new Font("맑은 고딕", Font.PLAIN, 15));
+        JTextField ipField = new JTextField(serverIp, 12);
+        ipField.setPreferredSize(new Dimension(140, 30));
+        ipField.setFont(new Font("맑은 고딕", Font.PLAIN, 14));
+        JLabel portLabel = new JLabel("포트");
+        portLabel.setFont(new Font("맑은 고딕", Font.PLAIN, 15));
+        JTextField portField = new JTextField(serverPort + "", 5);
+        portField.setPreferredSize(new Dimension(60, 30));
+        portField.setFont(new Font("맑은 고딕", Font.PLAIN, 14));
+        inputPanel.add(ipLabel);
+        inputPanel.add(ipField);
+        inputPanel.add(portLabel);
+        inputPanel.add(portField);
+
+        // 주소를 고치면 그 주소로 접속하게 소켓을 다시 만듦
+        DocumentListener addrListener = new DocumentListener() {
+            @Override
+            public void insertUpdate(DocumentEvent e) {
+                setServerAddress(ipField.getText(), portField.getText());
+            }
+
+            @Override
+            public void removeUpdate(DocumentEvent e) {
+                setServerAddress(ipField.getText(), portField.getText());
+            }
+
+            @Override
+            public void changedUpdate(DocumentEvent e) {
+            }
+        };
+        ipField.getDocument().addDocumentListener(addrListener);
+        portField.getDocument().addDocumentListener(addrListener);
+
         gbc.gridy = 1;
         gbc.insets = new Insets(10, 10, 25, 10);
         panel.add(inputPanel, gbc);
@@ -196,6 +233,14 @@ public class ClientGUI extends JFrame {
 
         // 엔터 키 입력 로그인되도록
         nicknameField.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                loginBtn.doClick();
+            }
+        });
+
+        // 서버 IP 칸에서 엔터 쳐도 접속
+        ipField.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
                 loginBtn.doClick();
@@ -332,7 +377,7 @@ public class ClientGUI extends JFrame {
         lobbyInputRow.add(lobbyEmoticonBtn, BorderLayout.EAST);
 
         // 사진, 효과음 보내기 버튼 (실제 파일 데이터를 보냄)
-        JButton lobbySendBtn = new JButton("사진·효과음");
+        JButton lobbySendBtn = new JButton("사진/효과음");
         lobbySendBtn.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
@@ -1277,7 +1322,7 @@ public class ClientGUI extends JFrame {
         public void showSoundBubble(String name) {
             currentBubbleType = "SOUND";
             bubbleLabel.setIcon(null);
-            bubbleLabel.setText("♪ " + name);
+            bubbleLabel.setText("[효과음] " + name);
             bubbleLabel.setBackground(new Color(225, 240, 255));
             bubbleLabel.setForeground(new Color(40, 90, 170));
             bubbleLabel.setFont(new Font("맑은 고딕", Font.BOLD, 12));
@@ -1419,7 +1464,7 @@ public class ClientGUI extends JFrame {
     public void onLoginSuccess() {
         lobbyUserLabel.setText("로비 (" + myNickname + ")");
         showScreen(SCREEN_LOBBY);
-        // 사진·효과음용 연결도 같이 접속
+        // 사진, 효과음용 연결도 같이 접속
         objSocket.connect(myNickname);
         clientSocket.sendMessage(Protocol.REQ_ROOM_LIST);
     }
@@ -1976,25 +2021,36 @@ public class ClientGUI extends JFrame {
     // 사진 / 효과음 보내기 (ObjSocket, ChatMsg 객체 스트림)
     // ===============================
 
-    // 보내기: 효과음 / 사진 중 고르기
-    private void showSendMenu(String roomId) {
-        String[] kinds = {"효과음", "사진"};
-        int select = JOptionPane.showOptionDialog(this, "무엇을 보낼까요?", "보내기",
-                JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, kinds, kinds[0]);
+    // 입력한 서버 주소로 소켓 다시 만들기 (접속 전에만)
+    private void setServerAddress(String ip, String port) {
+        if (isConnected) {
+            return;
+        }
+        serverIp = ip.trim();
+        try {
+            serverPort = Integer.parseInt(port.trim());
+        } catch (NumberFormatException e) {
+            serverPort = SERVER_PORT;
+        }
+        clientSocket = new ClientSocket(this, serverIp, serverPort);
+        objSocket = new ObjSocket(this, serverIp, serverPort + 1);
+    }
 
-        if (select == 0) {
-            Object selected = JOptionPane.showInputDialog(this, "보낼 효과음을 고르세요.", "효과음",
-                    JOptionPane.QUESTION_MESSAGE, null, SOUND_NAMES, SOUND_NAMES[0]);
-            if (selected == null) {
-                return;
-            }
-            for (int i = 0; i < SOUND_NAMES.length; i++) {
-                if (SOUND_NAMES[i].equals(selected)) {
-                    sendSound(roomId, SOUND_IDS[i], SOUND_NAMES[i]);
-                }
-            }
-        } else if (select == 1) {
+    // 보내기: 사진 / 효과음 중 고르기
+    private void showSendMenu(String roomId) {
+        String[] kinds = {"사진", "딩동", "박수", "우우"};
+        Object selected = JOptionPane.showInputDialog(this, "보낼 것 선택", "보내기",
+                JOptionPane.QUESTION_MESSAGE, null, kinds, kinds[0]);
+        if (selected == null) {
+            return;
+        }
+        if (selected.equals("사진")) {
             selectImage(roomId);
+        }
+        for (int i = 0; i < SOUND_NAMES.length; i++) {
+            if (SOUND_NAMES[i].equals(selected)) {
+                sendSound(roomId, SOUND_IDS[i], SOUND_NAMES[i]);
+            }
         }
     }
 
@@ -2004,16 +2060,22 @@ public class ClientGUI extends JFrame {
         if (file.exists() == false) {
             file = new File("sounds/" + id + ".wav");
         }
-        if (file.exists() == false) {
-            JOptionPane.showMessageDialog(this, "효과음 파일을 찾을 수 없습니다. (src/sounds 폴더 확인)");
-            return;
+        if (file.exists() == true) {
+            objSocket.sendFile(ObjSocket.KIND_SOUND, roomId, file);
+        } else {
+            // jar 로 실행하면 jar 안에 있는 효과음 보냄
+            InputStream is = ClientGUI.class.getResourceAsStream("/sounds/" + id + ".wav");
+            if (is == null) {
+                JOptionPane.showMessageDialog(this, "효과음 파일 없음");
+                return;
+            }
+            objSocket.sendFile(ObjSocket.KIND_SOUND, roomId, id + ".wav", is);
         }
-        objSocket.sendFile(ObjSocket.KIND_SOUND, roomId, file);
 
         // 서버는 보낸 사람한테는 안 돌려주니까 내 쪽은 바로 재생하고 표시
         SoundManager.play(id + ".wav");
         if (currentRoomId.isEmpty()) {
-            appendLobbyText("[효과음] " + myNickname + " : ♪ " + name, new Color(40, 90, 170));
+            appendLobbyText("[효과음] " + myNickname + " : " + name, new Color(40, 90, 170));
         } else {
             for (int i = 0; i < 4; i++) {
                 if (myNickname.equals(userCards[i].getUserName())) {
@@ -2026,8 +2088,6 @@ public class ClientGUI extends JFrame {
     // 사진 파일 골라서 이미지 모드로 전송 ([선택하기])
     private void selectImage(String roomId) {
         JFileChooser chooser = new JFileChooser();
-        FileNameExtensionFilter filter = new FileNameExtensionFilter("JPG & GIF & PNG Images", "jpg", "gif", "png");
-        chooser.setFileFilter(filter);
 
         int ret = chooser.showOpenDialog(this);
         if (ret != JFileChooser.APPROVE_OPTION) {
@@ -2036,10 +2096,15 @@ public class ClientGUI extends JFrame {
 
         File file = chooser.getSelectedFile();
         if (!file.exists()) {
-            JOptionPane.showMessageDialog(this, "파일이 존재하지 않습니다: " + file.getName());
+            JOptionPane.showMessageDialog(this, "파일 없음: " + file.getName());
             return;
         }
         ImageIcon icon = new ImageIcon(file.getAbsolutePath());
+        // 그림 파일이 아니면 크기가 -1 로 나옴
+        if (icon.getIconWidth() == -1) {
+            JOptionPane.showMessageDialog(this, "사진 파일 아님: " + file.getName());
+            return;
+        }
         // 큰 사진은 그대로 보내면 너무 무거워서 폭 300 으로 줄여서 보냄
         if (icon.getIconWidth() > 300) {
             Image img = icon.getImage();
@@ -2088,7 +2153,7 @@ public class ClientGUI extends JFrame {
             }
         }
         if (currentRoomId.isEmpty()) {
-            appendLobbyText("[효과음] " + sender + " : ♪ " + name, new Color(40, 90, 170));
+            appendLobbyText("[효과음] " + sender + " : " + name, new Color(40, 90, 170));
         } else {
             for (int i = 0; i < 4; i++) {
                 if (sender.equals(userCards[i].getUserName())) {

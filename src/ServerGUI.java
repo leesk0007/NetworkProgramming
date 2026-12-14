@@ -9,6 +9,7 @@ import java.io.BufferedWriter;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
@@ -18,7 +19,6 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.SocketException;
 import java.net.UnknownHostException;
-import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Random;
 import java.util.Vector;
@@ -138,7 +138,7 @@ public class ServerGUI extends JFrame {
 		return p;
 	}
 
-	// 시작·종료 버튼 생성
+	// 시작/종료 버튼 생성
 	private JPanel createControlPanel() {
 		JPanel p = new JPanel(new GridLayout(1, 0));
 
@@ -202,12 +202,12 @@ public class ServerGUI extends JFrame {
 		return addr;
 	}
 
-	// 접속 대기·수락
+	// 접속 대기, 수락
 	private void startServer() {
 		Socket clientSocket = null;
 		try {
 			serverSocket = new ServerSocket(port);
-			printDisplay("서버가 시작되었습니다: " + getLocalAddr());
+			printDisplay("서버 시작: " + getLocalAddr() + " (포트 " + port + ")");
 
 			objAcceptThread = new Thread(new Runnable() {
 				@Override
@@ -221,7 +221,7 @@ public class ServerGUI extends JFrame {
 				clientSocket = serverSocket.accept();
 
 				String cAddr = clientSocket.getInetAddress().getHostAddress();
-				printDisplay("클라이언트가 연결되었습니다: " + cAddr);
+				printDisplay("클라이언트 접속: " + cAddr);
 
 				ClientHandler cHandler = new ClientHandler(clientSocket);
 				users.add(cHandler);
@@ -234,12 +234,12 @@ public class ServerGUI extends JFrame {
 		}
 	}
 
-	// 이미지·파일 연결 받기 (포트+1)
+	// 이미지/파일 연결 받기 (포트+1)
 	private void startObjServer() {
 		Socket objSocket = null;
 		try {
 			objServerSocket = new ServerSocket(port + 1);
-			printDisplay("이미지·파일 연결 대기: " + (port + 1));
+			printDisplay("이미지/파일 연결 대기 (포트 " + (port + 1) + ")");
 
 			while (objAcceptThread == Thread.currentThread()) {
 				objSocket = objServerSocket.accept();
@@ -248,9 +248,9 @@ public class ServerGUI extends JFrame {
 				oHandler.start();
 			}
 		} catch (SocketException e) {
-			printDisplay("이미지·파일 소켓 종료");
+			printDisplay("이미지/파일 소켓 종료");
 		} catch (IOException e) {
-			System.err.println("이미지·파일 소켓 오류> " + e.getMessage());
+			System.err.println("이미지/파일 소켓 오류> " + e.getMessage());
 		}
 	}
 
@@ -260,9 +260,7 @@ public class ServerGUI extends JFrame {
 			acceptThread = null;
 			serverSocket.close();
 			objAcceptThread = null;
-			if (objServerSocket != null) {
-				objServerSocket.close();
-			}
+			objServerSocket.close();
 
 			Vector<ClientHandler> list = new Vector<ClientHandler>(users);
 			for (int i = 0; i < list.size(); i++) {
@@ -279,8 +277,9 @@ public class ServerGUI extends JFrame {
 
 	// 로그 출력
 	private void printDisplay(String msg) {
-		SimpleDateFormat format = new SimpleDateFormat("HH:mm:ss");
-		final String line = "[" + format.format(new Date()) + "] " + msg;
+		// Date 문자열에서 시:분:초 부분만 잘라 씀
+		String time = new Date().toString().substring(11, 19);
+		final String line = "[" + time + "] " + msg;
 
 		SwingUtilities.invokeLater(new Runnable() {
 			@Override
@@ -332,7 +331,18 @@ public class ServerGUI extends JFrame {
 		}
 
 		try {
-			BufferedReader br = new BufferedReader(new InputStreamReader(new FileInputStream(fileName), "UTF-8"));
+			InputStream is;
+			if (new File(fileName).exists()) {
+				is = new FileInputStream(fileName);
+			} else {
+				// jar 로 실행하면 jar 안에 넣어둔 words.json 읽음
+				is = ServerGUI.class.getResourceAsStream("/words.json");
+			}
+			if (is == null) {
+				printDisplay("words.json 없음");
+				return;
+			}
+			BufferedReader br = new BufferedReader(new InputStreamReader(is, "UTF-8"));
 			String line;
 			while ((line = br.readLine()) != null) {
 				if (line.contains("\"question\"")) {
@@ -351,9 +361,9 @@ public class ServerGUI extends JFrame {
 				}
 			}
 			br.close();
-			printDisplay("단어 " + answers.size() + "개를 읽었습니다.");
+			printDisplay("단어 " + answers.size() + "개 읽음");
 		} catch (IOException e) {
-			printDisplay("words.json 파일을 읽을 수 없습니다.");
+			printDisplay("words.json 읽기 실패");
 		}
 	}
 
@@ -475,7 +485,7 @@ public class ServerGUI extends JFrame {
 		return null;
 	}
 
-	// 닉네임·방제목 검사
+	// 닉네임/방제목 검사
 	private boolean checkName(String name) {
 		if (name.equals("") || name.contains("|") || name.contains(";") || name.contains(",")) {
 			return false;
@@ -795,7 +805,7 @@ public class ServerGUI extends JFrame {
 
 					playing = false;
 					if (members.size() == 1) {
-						printDisplay("[" + id + "번 방] 참가자가 1명만 남아서 게임 종료");
+						printDisplay("[" + id + "번 방] 1명 남아서 게임 종료");
 					}
 					if (members.size() > 0) {
 						if (mode.equals(ServerProtocol.MODE_TEAM)) {
@@ -837,7 +847,7 @@ public class ServerGUI extends JFrame {
 		private boolean banned = false;
 		private boolean ready = false;
 		private String team = ServerProtocol.TEAM_NONE;
-		// 이 사람의 이미지·파일 연결
+		// 이 사람의 이미지/파일 연결
 		private ObjHandler obj = null;
 
 		// 클라이언트 처리 객체 생성
@@ -845,7 +855,7 @@ public class ServerGUI extends JFrame {
 			this.clientSocket = clientSocket;
 		}
 
-		// 클라이언트 신호 수신·분기
+		// 클라이언트 신호 수신/분기
 		private void receiveMessages(Socket cs) {
 			try {
 				BufferedReader in = new BufferedReader(new InputStreamReader(cs.getInputStream(), "UTF-8"));
@@ -942,13 +952,13 @@ public class ServerGUI extends JFrame {
 					try {
 						obj.objSocket.close();
 					} catch (IOException e) {
-						System.err.println("이미지·파일 소켓 닫기 오류> " + e.getMessage());
+						System.err.println("이미지/파일 소켓 닫기 오류> " + e.getMessage());
 					}
 				}
 				if (uid == null) {
-					printDisplay("클라이언트 연결 종료. 현재 참가자 수: " + users.size());
+					printDisplay("접속 종료, 현재 참가자 수: " + users.size());
 				} else {
-					printDisplay(uid + " 퇴장. 현재 참가자 수: " + users.size());
+					printDisplay(uid + " 퇴장, 현재 참가자 수: " + users.size());
 				}
 
 				try {
@@ -1070,8 +1080,8 @@ public class ServerGUI extends JFrame {
 			Room r = null;
 			try {
 				r = findRoom(Integer.parseInt(msg[1]));
-			} catch (Exception e) {
-				r = null;
+			} catch (NumberFormatException e) {
+				System.err.println("방 번호 오류> " + msg[1]);
 			}
 
 			if (r == null) {
@@ -1185,7 +1195,7 @@ public class ServerGUI extends JFrame {
 		private void sendImage(ChatMsg cm) {
 			// message: 종류|방번호|파일명
 			String[] msg = cm.message.split(ServerProtocol.SEP);
-			if (msg.length < 3 || cm.image == null) {
+			if (msg.length < 3) {
 				sendMessage(ServerProtocol.ERROR + "|필드 부족");
 				return;
 			}
@@ -1404,7 +1414,7 @@ public class ServerGUI extends JFrame {
 	}
 
 	// 서버 실행
-	// 이미지·파일 연결 하나 처리 (ChatMsg 객체 스트림)
+	// 이미지/파일 연결 하나 처리 (ChatMsg 객체 스트림)
 	private class ObjHandler extends Thread {
 		private Socket objSocket;
 		private ObjectOutputStream out;
@@ -1417,7 +1427,7 @@ public class ServerGUI extends JFrame {
 			this.objSocket = objSocket;
 		}
 
-		// ChatMsg 수신·분기
+		// ChatMsg 수신/분기
 		private void receiveMessages(Socket cs) {
 			try {
 				bos = new BufferedOutputStream(cs.getOutputStream());
@@ -1439,10 +1449,10 @@ public class ServerGUI extends JFrame {
 							}
 						}
 						if (owner == null) {
-							printDisplay("이미지·파일 연결 거부: " + cm.userID);
+							printDisplay("이미지/파일 연결 거부: " + cm.userID);
 							break;
 						}
-						printDisplay(owner.uid + " 이미지·파일 연결됨");
+						printDisplay(owner.uid + " 이미지/파일 연결됨");
 					} else if (cm.mode == ChatMsg.MODE_LOGOUT) {
 						break;
 					} else if (cm.mode == ChatMsg.MODE_TX_IMAGE) {
@@ -1460,7 +1470,6 @@ public class ServerGUI extends JFrame {
 							}
 							total = total + nRead;
 						}
-						// 중간에 끊겨서 덜 받았으면 전달 안 함
 						if (total < data.length) {
 							printDisplay("파일 받는 중 끊김: " + cm.message + " (" + total + "/" + data.length + ")");
 							break;
@@ -1471,9 +1480,9 @@ public class ServerGUI extends JFrame {
 					}
 				}
 			} catch (IOException e) {
-				System.err.println("이미지·파일 읽기 오류> " + e.getMessage());
+				System.err.println("이미지/파일 읽기 오류> " + e.getMessage());
 			} catch (ClassNotFoundException e) {
-				System.err.println("이미지·파일 객체 오류> " + e.getMessage());
+				System.err.println("이미지/파일 객체 오류> " + e.getMessage());
 			} finally {
 				if (owner != null && owner.obj == this) {
 					owner.obj = null;
@@ -1481,7 +1490,7 @@ public class ServerGUI extends JFrame {
 				try {
 					cs.close();
 				} catch (IOException e) {
-					System.err.println("이미지·파일 닫기 오류> " + e.getMessage());
+					System.err.println("이미지/파일 닫기 오류> " + e.getMessage());
 				}
 			}
 		}
@@ -1492,7 +1501,7 @@ public class ServerGUI extends JFrame {
 				out.writeObject(msg);
 				out.flush();
 			} catch (IOException e) {
-				System.err.println("이미지·파일 전송 오류> " + e.getMessage());
+				System.err.println("이미지/파일 전송 오류> " + e.getMessage());
 			}
 		}
 
@@ -1503,7 +1512,7 @@ public class ServerGUI extends JFrame {
 				bos.write(data, 0, data.length);
 				bos.flush();
 			} catch (IOException e) {
-				System.err.println("이미지·파일 전송 오류> " + e.getMessage());
+				System.err.println("이미지/파일 전송 오류> " + e.getMessage());
 			}
 		}
 

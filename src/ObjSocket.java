@@ -9,11 +9,12 @@ import java.io.BufferedOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.net.Socket;
 
-// 이모티콘, 사진, 효과음 파일을 ChatMsg 객체로 주고받는 연결 (10장 객체 스트림)
+// 이모티콘, 사진, 효과음 파일을 ChatMsg 객체로 주고받는 연결
 public class ObjSocket {
 
     // 보내는 종류 (message 맨 앞에 붙임)
@@ -82,7 +83,7 @@ public class ObjSocket {
         send(new ChatMsg(uid, ChatMsg.MODE_TX_IMAGE, kind + Protocol.DELIM + roomId + Protocol.DELIM + fileName, icon));
     }
 
-    // 파일 이름/크기를 먼저 보내고 내용은 bos 로 1024 바이트씩 보냄 (9장 sendFile 참고)
+    // 파일 이름/크기를 먼저 보내고 내용은 bos 로 1024 바이트씩 보냄
     public void sendFile(String kind, String roomId, File file) {
         if (out == null) {
             return;
@@ -105,6 +106,27 @@ public class ObjSocket {
         }
     }
 
+    // jar 안에 있는 파일 보내기 (크기를 몰라서 큰 배열에 다 읽고 보냄)
+    public void sendFile(String kind, String roomId, String fileName, InputStream is) {
+        if (out == null) {
+            return;
+        }
+        try {
+            byte[] buffer = new byte[1000000];
+            int total = 0;
+            int nRead;
+            while ((nRead = is.read(buffer, total, buffer.length - total)) > 0) {
+                total = total + nRead;
+            }
+            is.close();
+            send(new ChatMsg(uid, ChatMsg.MODE_TX_FILE, kind + Protocol.DELIM + roomId + Protocol.DELIM + fileName, null, total));
+            bos.write(buffer, 0, total);
+            bos.flush();
+        } catch (IOException e) {
+            System.err.println("[이미지 연결] 파일 전송 오류: " + e.getMessage());
+        }
+    }
+
     // 서버에서 오는 이미지, 파일 받기
     private void receiveMessage() {
         try {
@@ -114,10 +136,7 @@ public class ObjSocket {
                 if (msg.mode == ChatMsg.MODE_TX_IMAGE) {
                     System.out.println("[이미지 수신] " + msg.userID + " " + msg.message);
                     final ChatMsg imgMsg = msg;
-                    final String[] tokens = msg.message.split(Protocol.SEP, -1);
-                    if (tokens.length < 3 || msg.image == null) {
-                        continue;
-                    }
+                    final String[] tokens = msg.message.split(Protocol.SEP);
                     SwingUtilities.invokeLater(new Runnable() {
                         @Override
                         public void run() {
@@ -137,10 +156,7 @@ public class ObjSocket {
                         total = total + nRead;
                     }
                     final ChatMsg fileMsg = msg;
-                    final String[] tokens = msg.message.split(Protocol.SEP, -1);
-                    if (tokens.length < 3) {
-                        continue;
-                    }
+                    final String[] tokens = msg.message.split(Protocol.SEP);
                     // 효과음이면 받은 내용 그대로 재생
                     if (tokens[0].equals(KIND_SOUND)) {
                         playData(data);
