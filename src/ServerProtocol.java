@@ -1,5 +1,3 @@
-// 2331311 임동섭
-
 public class ServerProtocol {
 
 	public static final String SEP = "\\|";
@@ -29,9 +27,6 @@ public class ServerProtocol {
 	public static final String ANSWER_WRONG = "ANSWER_WRONG";
 	public static final String WRONG_BROADCAST = "WRONG_BROADCAST";
 	public static final String SCORE_SYNC = "SCORE_SYNC";
-	public static final String SKIP_ROUND = "SKIP_ROUND";
-	public static final String SKIP_ENABLE = "SKIP_ENABLE";
-	public static final String SKIP_FAIL = "SKIP_FAIL";
 	public static final String TIMER_TICK = "TIMER_TICK";
 	public static final String HINT_OPEN = "HINT_OPEN";
 	public static final String CHAT = "CHAT";
@@ -43,15 +38,36 @@ public class ServerProtocol {
 	public static final String TYPING = "TYPING";
 	public static final String TYPING_SHARE = "TYPING_SHARE";
 	public static final String ERROR = "ERROR";
+	public static final String READY = "READY";
+	public static final String LOBBY_ROOM_ID = "0";
+	public static final String WHISPER = "WHISPER";
+	public static final String WHISPER_OK = "WHISPER_OK";
+	public static final String WHISPER_FAIL = "WHISPER_FAIL";
+	public static final String EMOTICON = "EMOTICON";
+	public static final String IMAGE = "IMAGE";
+	public static final String SOUND = "SOUND";
+	public static final String CHANGE_TEAM = "CHANGE_TEAM";
+	public static final String TEAM_CHAT = "TEAM_CHAT";
+	public static final String TEAM_SCORE = "TEAM_SCORE";
+	public static final String TEAM_RESULT = "TEAM_RESULT";
+
+	public static final String MODE_SOLO = "SOLO";
+	public static final String MODE_TEAM = "TEAM";
+	public static final String TEAM_RED = "RED";
+	public static final String TEAM_BLUE = "BLUE";
+	public static final String TEAM_NONE = "NONE";
+	public static final String TEAM_DRAW = "DRAW";
 
 	public static final int PORT = 54321;
 	public static final int MAX_USERS = 4;
 	public static final int MIN_START_USERS = 2;
 	public static final int TOTAL_ROUNDS = 5;
 	public static final int ROUND_SECONDS = 30;
-	public static final int HINT_INTERVAL = 10;
-	public static final int SKIP_AFTER = 15;
+	public static final int HINT1_TIME = 10;
+	public static final int HINT2_TIME = 20;
+	public static final int HINT3_TIME = 25;
 	public static final int NEXT_ROUND_WAIT = 3;
 	public static final int SCORE_CORRECT = 10;
 	public static final int LOCK_SECONDS = 1;
+	public static final int TEAM_MAX = 2;
 }

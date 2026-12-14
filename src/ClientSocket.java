@@ -57,24 +57,37 @@ public class ClientSocket {
 
     // 서버 메세지 받기 위해서 대기시킴
     private void listen() {
+        boolean unexpectedDisconnect = false;
         try {
             String line;
             while (isRunning && (line = in.readLine()) != null) {
                 System.out.println("[서버 수신] " + line);
                 handleServerMessage(line);
             }
+            if (isRunning) {
+                unexpectedDisconnect = true;
+            }
         } catch (Exception e) {
             if (isRunning) {
+                unexpectedDisconnect = true;
                 System.err.println("[클라이언트 소켓] 연결 끊김: " + e.getMessage());
             }
         } finally {
             disconnect();
+            if (unexpectedDisconnect) {
+                SwingUtilities.invokeLater(new Runnable() {
+                    @Override
+                    public void run() {
+                        gui.onConnectionLost();
+                    }
+                });
+            }
         }
     }
 
     // 서버로 부터 받은 프로토콜 파싱하고 이를 GUI 반영
     private void handleServerMessage(String message) {
-        String[] tokens = message.split(Protocol.SEP);
+        String[] tokens = message.split(Protocol.SEP, -1);
         if (tokens.length == 0) {
             return;
         }
@@ -105,10 +118,11 @@ public class ClientSocket {
                         }
                         break;
 
-                    case Protocol.ROOM_OK: // 방 입장/생성 성공 -> 게임방 화면으로 전환 (ROOM_OK|방번호|방제목) <- 게임방 화면은 아직 미구현
+                    case Protocol.ROOM_OK: // 방 입장/생성 성공 -> 게임방 화면으로 전환 (ROOM_OK|방번호|방제목(|모드))
                         String roomId = tokens.length > 1 ? tokens[1] : "";
                         String roomTitle = tokens.length > 2 ? tokens[2] : "";
-                        gui.onEnterRoomSuccess(roomId, roomTitle);
+                        String roomMode = tokens.length > 3 ? tokens[3] : "";
+                        gui.onEnterRoomSuccess(roomId, roomTitle, roomMode);
                         break;
 
                     case Protocol.ROOM_FAIL: // 방 입장 실패 알림 - 이미 꽉차있거나, 방이 없어졌을때?
@@ -184,6 +198,68 @@ public class ClientSocket {
                     case Protocol.GAME_OVER: // 게임 최종 종료
                         String finalData = tokens.length > 1 ? tokens[1] : "";
                         gui.onGameOver(finalData);
+                        break;
+
+                    case Protocol.ITEM_APPLIED: // 아이템 사용 적용 (ITEM_APPLIED|사용자|아이템종류|대상)
+                        if (tokens.length >= 4) {
+                            gui.onItemApplied(tokens[1], tokens[2], tokens[3]);
+                        }
+                        break;
+
+                    case Protocol.ITEM_FAIL: // 아이템 사용 실패
+                        String itemFail = tokens.length > 1 ? tokens[1] : "아이템을 사용할 수 없습니다.";
+                        gui.onItemFail(itemFail);
+                        break;
+
+                    case Protocol.INPUT_LOCK: // 입력 금지 아이템 피격 (INPUT_LOCK|잠금초)
+                        String lockSec = tokens.length > 1 ? tokens[1] : "1";
+                        gui.onInputLock(lockSec);
+                        break;
+
+                    case Protocol.INPUT_UNLOCK: // 입력 금지 해제
+                        gui.onInputUnlock();
+                        break;
+
+                    case Protocol.TYPING_SHARE: // 다른 참가자 실시간 타이핑 공유 (TYPING_SHARE|닉네임|글자)
+                        if (tokens.length >= 2) {
+                            String typingText = tokens.length >= 3 ? tokens[2] : "";
+                            gui.onTypingShare(tokens[1], typingText);
+                        }
+                        break;
+
+                    case Protocol.TEAM_CHAT: // 팀 전용 채팅 (TEAM_CHAT|발신자|내용)
+                        if (tokens.length >= 3) {
+                            gui.onTeamChatReceived(tokens[1], tokens[2]);
+                        }
+                        break;
+
+                    case Protocol.TEAM_RESULT: // 팀전 종료 결과 (TEAM_RESULT|우승팀|RED점수|BLUE점수)
+                        if (tokens.length >= 4) {
+                            gui.onTeamResult(tokens[1], tokens[2], tokens[3]);
+                        }
+                        break;
+
+                    case Protocol.WHISPER: // 귓속말 수신 (WHISPER|발신자|내용)
+                        if (tokens.length >= 3) {
+                            gui.onWhisperReceived(tokens[1], tokens[2]);
+                        }
+                        break;
+
+                    case Protocol.WHISPER_OK: // 귓속말 전송 확인 (WHISPER_OK|대상|내용)
+                        if (tokens.length >= 3) {
+                            gui.onWhisperSent(tokens[1], tokens[2]);
+                        }
+                        break;
+
+                    case Protocol.WHISPER_FAIL: // 귓속말 전송 실패
+                        String whisperFail = tokens.length > 1 ? tokens[1] : "귓속말을 보낼 수 없습니다.";
+                        gui.onWhisperFail(whisperFail);
+                        break;
+
+                    case Protocol.EMOTICON: // 이모티콘 수신 (EMOTICON|발신자|이모티콘ID)
+                        if (tokens.length >= 3) {
+                            gui.onEmoticonReceived(tokens[1], tokens[2]);
+                        }
                         break;
 
                     case Protocol.ERROR: // 서버 에러 메시지 오면 팝업 띄우기

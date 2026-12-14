@@ -1,0 +1,2 @@
+문제(question) 뜻풀이 출처: 국립국어원 표준국어대사전 (https://stdict.korean.go.kr), CC BY-SA 2.0 KR.
+정답 단어가 들어간 부분은 ○로 가리고 첫 문장 위주로 줄여 사용함. 따라서 words.json의 문제 문장도 같은 라이선스(CC BY-SA 2.0 KR)를 따름.
