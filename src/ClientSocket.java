@@ -233,6 +233,12 @@ public class ClientSocket {
                         }
                         break;
 
+                    case Protocol.TEAM_RESULT: // 팀전 종료 결과 (TEAM_RESULT|우승팀|RED점수|BLUE점수)
+                        if (tokens.length >= 4) {
+                            gui.onTeamResult(tokens[1], tokens[2], tokens[3]);
+                        }
+                        break;
+
                     case Protocol.WHISPER: // 귓속말 수신 (WHISPER|발신자|내용)
                         if (tokens.length >= 3) {
                             gui.onWhisperReceived(tokens[1], tokens[2]);

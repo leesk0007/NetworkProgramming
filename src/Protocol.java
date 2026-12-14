@@ -20,6 +20,7 @@ public final class Protocol {
     public static final String TEAM_NONE = "NONE";
     public static final String TEAM_RED = "RED";
     public static final String TEAM_BLUE = "BLUE";
+    public static final String TEAM_DRAW = "DRAW";
 
     // 명령어
     // 1. 닉네임 설정
@@ -62,6 +63,7 @@ public final class Protocol {
     public static final String HINT_OPEN = "HINT_OPEN"; // 서 -> 클: HINT_OPEN|힌트단계|힌트내용
     public static final String CHAT = "CHAT"; // 클 -> 서: CHAT|방번호|내용, 서 -> 클: CHAT|발신자닉네임|내용
     public static final String TEAM_CHAT = "TEAM_CHAT"; // 클 -> 서: TEAM_CHAT|방번호|내용, 서 -> 클: TEAM_CHAT|발신자닉네임|내용
+    public static final String TEAM_RESULT = "TEAM_RESULT"; // 서 -> 클: TEAM_RESULT|우승팀|RED점수|BLUE점수
     public static final String WHISPER = "WHISPER"; // 클 -> 서: WHISPER|대상닉네임|내용, 서 -> 클: WHISPER|발신자닉네임|내용
     public static final String WHISPER_OK = "WHISPER_OK"; // 서 -> 클: WHISPER_OK|대상닉네임|내용
     public static final String WHISPER_FAIL = "WHISPER_FAIL"; // 서 -> 클: WHISPER_FAIL|실패사유

@@ -46,6 +46,9 @@ public class ClientGUI extends JFrame {
     private boolean isInputLocked = false;
     private boolean isTeamChatMode = false;
     private String lastSentTyping = "";
+    private String serverTeamWinner = "";
+    private String serverRedScore = "";
+    private String serverBlueScore = "";
     private int currentRound = 0;
     private Timer nextRoundTimer;
     private int nextRoundWaitSec = 0;
@@ -1476,6 +1479,9 @@ public class ClientGUI extends JFrame {
         isInputLocked = false;
         isTeamChatMode = false;
         lastSentTyping = "";
+        serverTeamWinner = "";
+        serverRedScore = "";
+        serverBlueScore = "";
         stopNextRoundTimer();
         setRoundInputMode(false);
 
@@ -1521,6 +1527,9 @@ public class ClientGUI extends JFrame {
         isInputLocked = false;
         isTeamChatMode = false;
         lastSentTyping = "";
+        serverTeamWinner = "";
+        serverRedScore = "";
+        serverBlueScore = "";
         stopNextRoundTimer();
         roomInputField.setEnabled(true);
         changeTeamBtn.setVisible(false);
@@ -1652,6 +1661,9 @@ public class ClientGUI extends JFrame {
         isReady = false;
         isInputLocked = false;
         lastSentTyping = "";
+        serverTeamWinner = "";
+        serverRedScore = "";
+        serverBlueScore = "";
         currentRound = 0;
         stopNextRoundTimer();
         roomInputField.setEnabled(true);
@@ -1756,6 +1768,15 @@ public class ClientGUI extends JFrame {
         updateTeamScoreDisplay();
     }
 
+    public void onTeamResult(String winner, String redScore, String blueScore) {
+        serverTeamWinner = winner != null ? winner : "";
+        serverRedScore = redScore != null ? redScore : "0";
+        serverBlueScore = blueScore != null ? blueScore : "0";
+        if (Protocol.MODE_TEAM.equals(currentRoomMode)) {
+            teamScoreLabel.setText("RED " + serverRedScore + " : " + serverBlueScore + " BLUE");
+        }
+    }
+
     public void onGameOver(String scoreData) {
         stopNextRoundTimer();
         isGamePlaying = false;
@@ -1783,28 +1804,42 @@ public class ClientGUI extends JFrame {
         }
         updateStartButtonState();
 
-        // 최종 순위 정리해서 결과 팝업 띄우기 (팀전이면 팀 승패도 함께 표시)
+        // 최종 순위 정리해서 결과 팝업 띄우기 (팀전이면 서버 TEAM_RESULT 우선 반영)
         StringBuilder resultText = new StringBuilder();
         if (Protocol.MODE_TEAM.equals(currentRoomMode)) {
-            int redTotal = 0;
-            int blueTotal = 0;
-            for (int i = 0; i < 4; i++) {
-                if (!userCards[i].getUserName().isEmpty()) {
-                    if (Protocol.TEAM_RED.equals(userCards[i].getTeam())) {
-                        redTotal += userCards[i].getScoreValue();
-                    } else if (Protocol.TEAM_BLUE.equals(userCards[i].getTeam())) {
-                        blueTotal += userCards[i].getScoreValue();
+            if (!serverTeamWinner.isEmpty()) {
+                if (Protocol.TEAM_RED.equals(serverTeamWinner)) {
+                    resultText.append("★ RED 팀 승리! ★\n");
+                } else if (Protocol.TEAM_BLUE.equals(serverTeamWinner)) {
+                    resultText.append("★ BLUE 팀 승리! ★\n");
+                } else {
+                    resultText.append("★ 무승부! ★\n");
+                }
+                resultText.append("RED ").append(serverRedScore).append("점  vs  BLUE ").append(serverBlueScore).append("점\n\n");
+            } else {
+                int redTotal = 0;
+                int blueTotal = 0;
+                for (int i = 0; i < 4; i++) {
+                    if (!userCards[i].getUserName().isEmpty()) {
+                        if (Protocol.TEAM_RED.equals(userCards[i].getTeam())) {
+                            redTotal += userCards[i].getScoreValue();
+                        } else if (Protocol.TEAM_BLUE.equals(userCards[i].getTeam())) {
+                            blueTotal += userCards[i].getScoreValue();
+                        }
                     }
                 }
+                if (redTotal > blueTotal) {
+                    resultText.append("★ RED 팀 승리! ★\n");
+                } else if (blueTotal > redTotal) {
+                    resultText.append("★ BLUE 팀 승리! ★\n");
+                } else {
+                    resultText.append("★ 무승부! ★\n");
+                }
+                resultText.append("RED ").append(redTotal).append("점  vs  BLUE ").append(blueTotal).append("점\n\n");
             }
-            if (redTotal > blueTotal) {
-                resultText.append("★ RED 팀 승리! ★\n");
-            } else if (blueTotal > redTotal) {
-                resultText.append("★ BLUE 팀 승리! ★\n");
-            } else {
-                resultText.append("★ 무승부! ★\n");
-            }
-            resultText.append("RED ").append(redTotal).append("점  vs  BLUE ").append(blueTotal).append("점\n\n");
+            serverTeamWinner = "";
+            serverRedScore = "";
+            serverBlueScore = "";
         }
 
         resultText.append("최종 순위\n\n");
@@ -1921,6 +1956,9 @@ public class ClientGUI extends JFrame {
         isInputLocked = false;
         isTeamChatMode = false;
         lastSentTyping = "";
+        serverTeamWinner = "";
+        serverRedScore = "";
+        serverBlueScore = "";
         stopNextRoundTimer();
         roomInputField.setEnabled(true);
         changeTeamBtn.setVisible(false);
