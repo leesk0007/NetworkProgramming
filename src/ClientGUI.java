@@ -9,8 +9,6 @@ import javax.swing.text.StyledDocument;
 import java.awt.*;
 import java.awt.event.*;
 import java.util.ArrayList;
-import java.io.File;
-import javax.swing.filechooser.FileNameExtensionFilter;
 
 public class ClientGUI extends JFrame {
 
@@ -329,16 +327,6 @@ public class ClientGUI extends JFrame {
         lobbyInputRow.add(lobbyChatInput, BorderLayout.CENTER);
         lobbyInputRow.add(lobbyEmoticonBtn, BorderLayout.EAST);
 
-        // 사진 보내기 버튼 (실제 이미지 데이터를 보냄)
-        JButton lobbySendBtn = new JButton("사진");
-        lobbySendBtn.addActionListener(new ActionListener() {
-            @Override
-            public void actionPerformed(ActionEvent e) {
-                selectImage(LOBBY_ROOM_ID);
-            }
-        });
-        lobbyInputRow.add(lobbySendBtn, BorderLayout.WEST);
-
         chatSectionPanel.add(lobbyInputRow, BorderLayout.SOUTH);
 
         centerContainer.add(chatSectionPanel);
@@ -577,17 +565,6 @@ public class ClientGUI extends JFrame {
         rightControlPanel.add(roundLabel);
         rightControlPanel.add(timerLabel);
         rightControlPanel.add(changeTeamBtn);
-        // 사진 보내기 버튼
-        JButton roomSendBtn = new JButton("사진");
-        roomSendBtn.addActionListener(new ActionListener() {
-            @Override
-            public void actionPerformed(ActionEvent e) {
-                if (!currentRoomId.isEmpty()) {
-                    selectImage(currentRoomId);
-                }
-            }
-        });
-        rightControlPanel.add(roomSendBtn);
         rightControlPanel.add(startBtn);
         rightControlPanel.add(leaveBtn);
 
@@ -1265,23 +1242,6 @@ public class ClientGUI extends JFrame {
             bubbleLabel.setForeground(Color.BLACK);
             bubbleLabel.setBorder(BorderFactory.createCompoundBorder(
                     BorderFactory.createLineBorder(new Color(150, 150, 150), 1),
-                    BorderFactory.createEmptyBorder(2, 6, 2, 6)
-            ));
-            bubbleLabel.setVisible(true);
-            bubbleTimer.restart();
-        }
-
-        // 받은 사진을 말풍선에 띄움
-        public void showImageBubble(ImageIcon icon) {
-            currentBubbleType = "IMAGE";
-            // 말풍선 칸이 작아서 높이 40 으로 줄임
-            Image img = icon.getImage();
-            Image changeImg = img.getScaledInstance(-1, 40, Image.SCALE_SMOOTH);
-            bubbleLabel.setText("");
-            bubbleLabel.setIcon(new ImageIcon(changeImg));
-            bubbleLabel.setBackground(Color.WHITE);
-            bubbleLabel.setBorder(BorderFactory.createCompoundBorder(
-                    BorderFactory.createLineBorder(new Color(120, 120, 120), 1),
                     BorderFactory.createEmptyBorder(2, 6, 2, 6)
             ));
             bubbleLabel.setVisible(true);
@@ -1985,61 +1945,8 @@ public class ClientGUI extends JFrame {
     }
 
     // ===============================
-    // 사진 / 효과음 보내기 (ObjSocket, ChatMsg 객체 스트림)
+    // 효과음 수신 처리 (ObjSocket, ChatMsg 객체 스트림)
     // ===============================
-
-    // 사진 파일 골라서 이미지 모드로 전송 ([선택하기])
-    private void selectImage(String roomId) {
-        JFileChooser chooser = new JFileChooser();
-        FileNameExtensionFilter filter = new FileNameExtensionFilter("JPG & GIF & PNG Images", "jpg", "gif", "png");
-        chooser.setFileFilter(filter);
-
-        int ret = chooser.showOpenDialog(this);
-        if (ret != JFileChooser.APPROVE_OPTION) {
-            return;
-        }
-
-        File file = chooser.getSelectedFile();
-        if (!file.exists()) {
-            JOptionPane.showMessageDialog(this, "파일이 존재하지 않습니다: " + file.getName());
-            return;
-        }
-        ImageIcon icon = new ImageIcon(file.getAbsolutePath());
-        // 큰 사진은 그대로 보내면 너무 무거워서 폭 300 으로 줄여서 보냄
-        if (icon.getIconWidth() > 300) {
-            Image img = icon.getImage();
-            Image changeImg = img.getScaledInstance(300, -1, Image.SCALE_SMOOTH);
-            icon = new ImageIcon(changeImg);
-        }
-        String fileName = file.getName();
-        objSocket.sendImage(ObjSocket.KIND_IMAGE, roomId, Protocol.sanitizeField(fileName), icon);
-    }
-
-    // 로비 채팅창에 그림 출력 (넓은 그림은 줄여서)
-    private void printDisplay(ImageIcon icon) {
-        lobbyChatPane.setCaretPosition(lobbyChatPane.getDocument().getLength());
-        if (icon.getIconWidth() > 300) {
-            Image img = icon.getImage();
-            Image changeImg = img.getScaledInstance(300, -1, Image.SCALE_SMOOTH);
-            icon = new ImageIcon(changeImg);
-        }
-        lobbyChatPane.insertIcon(icon);
-        appendLobbyText("", Color.BLACK);
-    }
-
-    // 이미지 모드로 받은 사진 표시
-    public void onImage(String sender, String kind, String fileName, ImageIcon icon) {
-        if (currentRoomId.isEmpty()) {
-            appendLobbyText(sender + " : " + fileName, Color.BLACK);
-            printDisplay(icon);
-        } else {
-            for (int i = 0; i < 4; i++) {
-                if (sender.equals(userCards[i].getUserName())) {
-                    userCards[i].showImageBubble(icon);
-                }
-            }
-        }
-    }
 
     // 파일 모드로 받은 효과음 표시 (소리는 ObjSocket 에서 재생)
     public void onFile(String sender, String kind, String fileName, byte[] data) {
