@@ -9,8 +9,6 @@ import javax.swing.text.StyledDocument;
 import java.awt.*;
 import java.awt.event.*;
 import java.util.ArrayList;
-import java.io.File;
-import java.io.InputStream;
 
 public class ClientGUI extends JFrame {
 
@@ -79,8 +77,6 @@ public class ClientGUI extends JFrame {
     private ObjSocket objSocket;
     private String serverIp = SERVER_IP;
     private int serverPort = SERVER_PORT;
-    private static final String[] SOUND_IDS = {"ding", "clap", "boo"};
-    private static final String[] SOUND_NAMES = {"딩동", "박수", "우우"};
     private JButton banItemBtn;
     private JButton doubleItemBtn;
     private UserCard[] userCards = new UserCard[4];
@@ -93,7 +89,7 @@ public class ClientGUI extends JFrame {
         objSocket = new ObjSocket(this, SERVER_IP, SERVER_PORT + 1);
 
         setTitle("초성 퀴즈 온라인 - ClientGUI");
-        setSize(800, 650);
+        setSize(840, 700);
 
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
@@ -365,7 +361,7 @@ public class ClientGUI extends JFrame {
         lobbyChatInput.setFont(new Font("맑은 고딕", Font.PLAIN, 12));
         lobbyChatInput.setPreferredSize(new Dimension(0, 28));
 
-        JButton lobbyEmoticonBtn = new JButton("이모티콘");
+        final JButton lobbyEmoticonBtn = createEmoticonButton();
         lobbyEmoticonBtn.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
@@ -375,16 +371,6 @@ public class ClientGUI extends JFrame {
 
         lobbyInputRow.add(lobbyChatInput, BorderLayout.CENTER);
         lobbyInputRow.add(lobbyEmoticonBtn, BorderLayout.EAST);
-
-        // 사진, 효과음 보내기 버튼 (실제 파일 데이터를 보냄)
-        JButton lobbySendBtn = new JButton("사진/효과음");
-        lobbySendBtn.addActionListener(new ActionListener() {
-            @Override
-            public void actionPerformed(ActionEvent e) {
-                showSendMenu(LOBBY_ROOM_ID);
-            }
-        });
-        lobbyInputRow.add(lobbySendBtn, BorderLayout.WEST);
 
         chatSectionPanel.add(lobbyInputRow, BorderLayout.SOUTH);
 
@@ -624,17 +610,6 @@ public class ClientGUI extends JFrame {
         rightControlPanel.add(roundLabel);
         rightControlPanel.add(timerLabel);
         rightControlPanel.add(changeTeamBtn);
-        // 사진, 효과음 보내기 버튼
-        JButton roomSendBtn = new JButton("보내기");
-        roomSendBtn.addActionListener(new ActionListener() {
-            @Override
-            public void actionPerformed(ActionEvent e) {
-                if (!currentRoomId.isEmpty()) {
-                    showSendMenu(currentRoomId);
-                }
-            }
-        });
-        rightControlPanel.add(roomSendBtn);
         rightControlPanel.add(startBtn);
         rightControlPanel.add(leaveBtn);
 
@@ -650,23 +625,22 @@ public class ClientGUI extends JFrame {
         quizBox.setBackground(Color.WHITE);
         quizBox.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(Color.BLACK, 1),
-                BorderFactory.createEmptyBorder(14, 20, 14, 20)
+                BorderFactory.createEmptyBorder(12, 20, 12, 20)
         ));
-        quizBox.setPreferredSize(new Dimension(620, 235));
-        // 문제 설명(사전 뜻풀이)이 길어서 3줄까지 보이게 높이를 늘림
+        // 문제 설명(사전 뜻풀이)이 길어서 3줄까지 보이고 입력줄·아이템줄이 모두 들어가게 높이 설정
         quizBox.setPreferredSize(new Dimension(620, 280));
 
         quizQuestionLabel = new JLabel("방장이 게임을 시작할 때까지 기다려주세요.", SwingConstants.CENTER);
         quizQuestionLabel.setFont(new Font("맑은 고딕", Font.BOLD, 15));
         quizQuestionLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
-        quizQuestionLabel.setPreferredSize(new Dimension(560, 64));
-        quizQuestionLabel.setMaximumSize(new Dimension(560, 64));
+        quizQuestionLabel.setPreferredSize(new Dimension(560, 56));
+        quizQuestionLabel.setMaximumSize(new Dimension(560, 56));
 
         chosungLabel = new JLabel("ㅅ ㅅ ㅊ ㅂ", SwingConstants.CENTER);
         chosungLabel.setFont(new Font("맑은 고딕", Font.BOLD, 28));
         chosungLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
-        chosungLabel.setMaximumSize(new Dimension(480, 56));
-        chosungLabel.setPreferredSize(new Dimension(480, 56));
+        chosungLabel.setMaximumSize(new Dimension(480, 52));
+        chosungLabel.setPreferredSize(new Dimension(480, 52));
         chosungLabel.setBorder(BorderFactory.createLineBorder(Color.BLACK, 1));
 
         // 힌트 보여주는 창
@@ -679,8 +653,8 @@ public class ClientGUI extends JFrame {
         hintLabel.setMaximumSize(new Dimension(480, 28));
         hintLabel.setPreferredSize(new Dimension(480, 28));
 
-        // 입력창 + 입력모드/채팅범위 + 이모티콘 + 아이템 버튼 2종
-        JPanel inputRow = new JPanel(new FlowLayout(FlowLayout.CENTER, 5, 0));
+        // 입력줄: [전체/팀] + [채팅/정답] + 입력창 + 이모티콘 아이콘 버튼
+        JPanel inputRow = new JPanel(new FlowLayout(FlowLayout.CENTER, 6, 0));
         inputRow.setOpaque(false);
         inputRow.setMaximumSize(new Dimension(590, 36));
 
@@ -693,34 +667,41 @@ public class ClientGUI extends JFrame {
         inputModeLabel.setFont(new Font("맑은 고딕", Font.BOLD, 12));
         inputModeLabel.setForeground(new Color(60, 100, 180));
 
-        roomInputField = new JTextField(15);
+        roomInputField = new JTextField(18);
         roomInputField.setFont(new Font("맑은 고딕", Font.PLAIN, 13));
-        roomInputField.setPreferredSize(new Dimension(170, 28));
+        roomInputField.setPreferredSize(new Dimension(220, 28));
 
-        roomEmoticonBtn = new JButton("이모티콘");
-        roomEmoticonBtn.setMargin(new Insets(3, 6, 3, 6));
-
-        banItemBtn = new JButton("입력금지");
-        banItemBtn.setMargin(new Insets(3, 6, 3, 6));
-        doubleItemBtn = new JButton("점수2배");
-        doubleItemBtn.setMargin(new Insets(3, 6, 3, 6));
-        banItemBtn.setEnabled(false);
-        doubleItemBtn.setEnabled(false);
+        roomEmoticonBtn = createEmoticonButton();
 
         inputRow.add(chatScopeBtn);
         inputRow.add(inputModeLabel);
         inputRow.add(roomInputField);
         inputRow.add(roomEmoticonBtn);
-        inputRow.add(banItemBtn);
-        inputRow.add(doubleItemBtn);
+
+        // 아이템 줄: 입력금지 + 점수2배 버튼을 별도 행에 배치해 잘림 방지
+        JPanel itemRow = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 0));
+        itemRow.setOpaque(false);
+        itemRow.setMaximumSize(new Dimension(590, 34));
+
+        banItemBtn = new JButton("입력금지");
+        banItemBtn.setMargin(new Insets(3, 10, 3, 10));
+        doubleItemBtn = new JButton("점수2배");
+        doubleItemBtn.setMargin(new Insets(3, 10, 3, 10));
+        banItemBtn.setEnabled(false);
+        doubleItemBtn.setEnabled(false);
+
+        itemRow.add(banItemBtn);
+        itemRow.add(doubleItemBtn);
 
         quizBox.add(quizQuestionLabel);
-        quizBox.add(Box.createVerticalStrut(12));
+        quizBox.add(Box.createVerticalStrut(8));
         quizBox.add(chosungLabel);
-        quizBox.add(Box.createVerticalStrut(10));
+        quizBox.add(Box.createVerticalStrut(8));
         quizBox.add(hintLabel);
-        quizBox.add(Box.createVerticalStrut(12));
+        quizBox.add(Box.createVerticalStrut(10));
         quizBox.add(inputRow);
+        quizBox.add(Box.createVerticalStrut(6));
+        quizBox.add(itemRow);
 
         quizWrapper.add(quizBox);
 
@@ -983,6 +964,17 @@ public class ClientGUI extends JFrame {
         }
         clientSocket.sendMessage(Protocol.build(Protocol.WHISPER, target, msg));
         return true;
+    }
+
+    // 스마일 이모티콘 아이콘을 담은 공통 이모티콘 버튼 생성
+    private JButton createEmoticonButton() {
+        ImageIcon smileIcon = EmoticonManager.getIcon("smile", 20);
+        JButton btn = (smileIcon != null) ? new JButton(smileIcon) : new JButton("이모티콘");
+        btn.setToolTipText("이모티콘");
+        btn.setMargin(new Insets(2, 6, 2, 6));
+        btn.setPreferredSize(new Dimension(38, 28));
+        btn.setFocusPainted(false);
+        return btn;
     }
 
     // 이모티콘 2x3 선택 팝업 열기
@@ -1295,23 +1287,6 @@ public class ClientGUI extends JFrame {
             bubbleLabel.setForeground(Color.BLACK);
             bubbleLabel.setBorder(BorderFactory.createCompoundBorder(
                     BorderFactory.createLineBorder(new Color(150, 150, 150), 1),
-                    BorderFactory.createEmptyBorder(2, 6, 2, 6)
-            ));
-            bubbleLabel.setVisible(true);
-            bubbleTimer.restart();
-        }
-
-        // 받은 사진을 말풍선에 띄움
-        public void showImageBubble(ImageIcon icon) {
-            currentBubbleType = "IMAGE";
-            // 말풍선 칸이 작아서 높이 40 으로 줄임
-            Image img = icon.getImage();
-            Image changeImg = img.getScaledInstance(-1, 40, Image.SCALE_SMOOTH);
-            bubbleLabel.setText("");
-            bubbleLabel.setIcon(new ImageIcon(changeImg));
-            bubbleLabel.setBackground(Color.WHITE);
-            bubbleLabel.setBorder(BorderFactory.createCompoundBorder(
-                    BorderFactory.createLineBorder(new Color(120, 120, 120), 1),
                     BorderFactory.createEmptyBorder(2, 6, 2, 6)
             ));
             bubbleLabel.setVisible(true);
@@ -1752,7 +1727,6 @@ public class ClientGUI extends JFrame {
         // 문제 설명이 길면 여러 줄로 보이게 함
         quizQuestionLabel.setText("<html><center>" + question + "</center></html>");
         hintLabel.setText("힌트: 아직 공개되지 않았습니다.");
-        SoundManager.play(SoundManager.ROUND_NEXT);
         roomInputField.requestFocusInWindow();
     }
 
@@ -1765,7 +1739,6 @@ public class ClientGUI extends JFrame {
     }
 
     public void onAnswerWrong(String word, String reason) {
-        SoundManager.play(SoundManager.WRONG);
         showUserBubble(myNickname, "WRONG", word + " (" + reason + ")");
     }
 
@@ -1784,7 +1757,6 @@ public class ClientGUI extends JFrame {
             baseMsg = "아쉽네요! 정답은 [" + answer + "] 입니다.";
         } else {
             baseMsg = winner + "님 정답! (+" + point + "점)";
-            SoundManager.play(SoundManager.CORRECT);
             showUserBubble(winner, "CORRECT", answer + " (+" + point + "점)");
         }
 
@@ -2018,7 +1990,7 @@ public class ClientGUI extends JFrame {
     }
 
     // ===============================
-    // 사진 / 효과음 보내기 (ObjSocket, ChatMsg 객체 스트림)
+    // 효과음 수신 처리 (ObjSocket, ChatMsg 객체 스트림)
     // ===============================
 
     // 입력한 서버 주소로 소켓 다시 만들기 (접속 전에만)
@@ -2036,128 +2008,21 @@ public class ClientGUI extends JFrame {
         objSocket = new ObjSocket(this, serverIp, serverPort + 1);
     }
 
-    // 보내기: 사진 / 효과음 중 고르기
-    private void showSendMenu(String roomId) {
-        String[] kinds = {"사진", "딩동", "박수", "우우"};
-        Object selected = JOptionPane.showInputDialog(this, "보낼 것 선택", "보내기",
-                JOptionPane.QUESTION_MESSAGE, null, kinds, kinds[0]);
-        if (selected == null) {
-            return;
-        }
-        if (selected.equals("사진")) {
-            selectImage(roomId);
-        }
-        for (int i = 0; i < SOUND_NAMES.length; i++) {
-            if (SOUND_NAMES[i].equals(selected)) {
-                sendSound(roomId, SOUND_IDS[i], SOUND_NAMES[i]);
-            }
-        }
-    }
-
-    // 효과음 파일을 파일 모드로 전송
-    private void sendSound(String roomId, String id, String name) {
-        File file = new File("src/sounds/" + id + ".wav");
-        if (file.exists() == false) {
-            file = new File("sounds/" + id + ".wav");
-        }
-        if (file.exists() == true) {
-            objSocket.sendFile(ObjSocket.KIND_SOUND, roomId, file);
-        } else {
-            // jar 로 실행하면 jar 안에 있는 효과음 보냄
-            InputStream is = ClientGUI.class.getResourceAsStream("/sounds/" + id + ".wav");
-            if (is == null) {
-                JOptionPane.showMessageDialog(this, "효과음 파일 없음");
-                return;
-            }
-            objSocket.sendFile(ObjSocket.KIND_SOUND, roomId, id + ".wav", is);
-        }
-
-        // 서버는 보낸 사람한테는 안 돌려주니까 내 쪽은 바로 재생하고 표시
-        SoundManager.play(id + ".wav");
-        if (currentRoomId.isEmpty()) {
-            appendLobbyText("[효과음] " + myNickname + " : " + name, new Color(40, 90, 170));
-        } else {
-            for (int i = 0; i < 4; i++) {
-                if (myNickname.equals(userCards[i].getUserName())) {
-                    userCards[i].showSoundBubble(name);
-                }
-            }
-        }
-    }
-
-    // 사진 파일 골라서 이미지 모드로 전송 ([선택하기])
-    private void selectImage(String roomId) {
-        JFileChooser chooser = new JFileChooser();
-
-        int ret = chooser.showOpenDialog(this);
-        if (ret != JFileChooser.APPROVE_OPTION) {
-            return;
-        }
-
-        File file = chooser.getSelectedFile();
-        if (!file.exists()) {
-            JOptionPane.showMessageDialog(this, "파일 없음: " + file.getName());
-            return;
-        }
-        ImageIcon icon = new ImageIcon(file.getAbsolutePath());
-        // 그림 파일이 아니면 크기가 -1 로 나옴
-        if (icon.getIconWidth() == -1) {
-            JOptionPane.showMessageDialog(this, "사진 파일 아님: " + file.getName());
-            return;
-        }
-        // 큰 사진은 그대로 보내면 너무 무거워서 폭 300 으로 줄여서 보냄
-        if (icon.getIconWidth() > 300) {
-            Image img = icon.getImage();
-            Image changeImg = img.getScaledInstance(300, -1, Image.SCALE_SMOOTH);
-            icon = new ImageIcon(changeImg);
-        }
-        String fileName = file.getName();
-        objSocket.sendImage(ObjSocket.KIND_IMAGE, roomId, Protocol.sanitizeField(fileName), icon);
-    }
-
-    // 로비 채팅창에 그림 출력 (넓은 그림은 줄여서)
-    private void printDisplay(ImageIcon icon) {
-        lobbyChatPane.setCaretPosition(lobbyChatPane.getDocument().getLength());
-        if (icon.getIconWidth() > 300) {
-            Image img = icon.getImage();
-            Image changeImg = img.getScaledInstance(300, -1, Image.SCALE_SMOOTH);
-            icon = new ImageIcon(changeImg);
-        }
-        lobbyChatPane.insertIcon(icon);
-        appendLobbyText("", Color.BLACK);
-    }
-
-    // 이미지 모드로 받은 사진 표시
-    public void onImage(String sender, String kind, String fileName, ImageIcon icon) {
-        if (currentRoomId.isEmpty()) {
-            appendLobbyText(sender + " : " + fileName, Color.BLACK);
-            printDisplay(icon);
-        } else {
-            for (int i = 0; i < 4; i++) {
-                if (sender.equals(userCards[i].getUserName())) {
-                    userCards[i].showImageBubble(icon);
-                }
-            }
-        }
-    }
 
     // 파일 모드로 받은 효과음 표시 (소리는 ObjSocket 에서 재생)
     public void onFile(String sender, String kind, String fileName, byte[] data) {
         if (!ObjSocket.KIND_SOUND.equals(kind)) {
             return;
         }
-        String name = fileName;
-        for (int i = 0; i < SOUND_IDS.length; i++) {
-            if (fileName.equals(SOUND_IDS[i] + ".wav")) {
-                name = SOUND_NAMES[i];
-            }
+        if ("SERVER".equals(sender)) {
+            return;
         }
         if (currentRoomId.isEmpty()) {
-            appendLobbyText("[효과음] " + sender + " : " + name, new Color(40, 90, 170));
+            appendLobbyText("[효과음] " + sender + " : ♪ " + fileName, new Color(40, 90, 170));
         } else {
             for (int i = 0; i < 4; i++) {
                 if (sender.equals(userCards[i].getUserName())) {
-                    userCards[i].showSoundBubble(name);
+                    userCards[i].showSoundBubble(fileName);
                 }
             }
         }
