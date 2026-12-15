@@ -34,7 +34,7 @@ public final class Protocol {
     public static final String RES_ROOM_LIST = "RES_ROOM_LIST"; // 서 -> 클: RES_ROOM_LIST|방번호,방제목,현재인원/최대인원,상태,공개여부,모드;...
     public static final String CREATE_ROOM = "CREATE_ROOM"; // 클 -> 서: CREATE_ROOM|방제목|비밀번호|모드
     public static final String ENTER_ROOM = "ENTER_ROOM"; // 클 -> 서: ENTER_ROOM|방번호(|비밀번호)
-    public static final String ROOM_OK = "ROOM_OK"; // 서 -> 클: ROOM_OK|방번호|방제목(|모드)
+    public static final String ROOM_OK = "ROOM_OK"; // 서 -> 클: ROOM_OK|방번호|방제목|모드
     public static final String ROOM_FAIL = "ROOM_FAIL"; // 서 -> 클: ROOM_FAIL|실패사유
     public static final String LEAVE_ROOM = "LEAVE_ROOM"; // 클 -> 서: LEAVE_ROOM|방번호
     public static final String LEAVE_OK = "LEAVE_OK"; // 서 -> 클: LEAVE_OK
@@ -54,9 +54,6 @@ public final class Protocol {
     public static final String ANSWER_WRONG = "ANSWER_WRONG"; // 서 -> 클: ANSWER_WRONG|입력단어|사유
     public static final String WRONG_BROADCAST = "WRONG_BROADCAST"; // 서 -> 클: WRONG_BROADCAST|유저닉네임|입력단어
     public static final String SCORE_SYNC = "SCORE_SYNC"; // 서 -> 클: SCORE_SYNC|닉네임,점수;닉네임,점수
-    public static final String SKIP_ROUND = "SKIP_ROUND"; // 클 -> 서: SKIP_ROUND|방번호
-    public static final String SKIP_ENABLE = "SKIP_ENABLE"; // 서 -> 클: SKIP_ENABLE
-    public static final String SKIP_FAIL = "SKIP_FAIL"; // 서 -> 클: SKIP_FAIL|실패사유
 
     // 4. 기타
     public static final String TIMER_TICK = "TIMER_TICK"; // 서 -> 클: TIMER_TICK|남은초
@@ -76,6 +73,25 @@ public final class Protocol {
     public static final String TYPING = "TYPING"; // 클 -> 서: TYPING|방번호|입력중인글자
     public static final String TYPING_SHARE = "TYPING_SHARE"; // 서 -> 클: TYPING_SHARE|유저닉네임|입력중인글자
     public static final String ERROR = "ERROR"; // 서 -> 클: ERROR|오류내용
+
+    // 5. 로비 방번호, 이모지, 효과음
+    public static final String LOBBY_ROOM_ID = "0";
+    public static final String KIND_IMAGE = "IMAGE";
+    public static final String KIND_SOUND = "SOUND";
+
+    // 게임 설정 값 (프로토콜 아님, 서버/클라 같이 쓰는 용도)
+    public static final int PORT = 54321;
+    public static final int MAX_USERS = 4;
+    public static final int MIN_START_USERS = 2;
+    public static final int TOTAL_ROUNDS = 5;
+    public static final int ROUND_SECONDS = 30;
+    public static final int HINT1_TIME = 10;
+    public static final int HINT2_TIME = 20;
+    public static final int HINT3_TIME = 25;
+    public static final int NEXT_ROUND_WAIT = 3;
+    public static final int SCORE_CORRECT = 10;
+    public static final int LOCK_SECONDS = 1;
+    public static final int TEAM_MAX = 2;
 
     // 명령어와 필드를 구분자로 결합하여 전송 문자열 생성
     public static String build(String... parts) {
@@ -97,4 +113,6 @@ public final class Protocol {
         }
         return text.replace(DELIM, " ").replace("\n", " ").replace("\r", " ");
     }
+
+    // 101~115 예외 및 버그 발생할 수 있는 케이스 작성 및 보완 - ai 코드 참고
 }

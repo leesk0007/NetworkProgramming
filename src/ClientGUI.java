@@ -21,8 +21,6 @@ public class ClientGUI extends JFrame {
     public static final String SCREEN_ROOM = "ROOM";
 
     private static final String SERVER_IP = "127.0.0.1";
-    private static final int SERVER_PORT = 54321;
-    private static final String LOBBY_ROOM_ID = "0";
 
     private CardLayout cardLayout;
     private JPanel mainContainer;
@@ -76,7 +74,7 @@ public class ClientGUI extends JFrame {
     // 사진, 효과음 파일은 따로 연결한 ObjSocket 으로 주고받음 (포트+1, ChatMsg 객체)
     private ObjSocket objSocket;
     private String serverIp = SERVER_IP;
-    private int serverPort = SERVER_PORT;
+    private int serverPort = Protocol.PORT;
     private JButton banItemBtn;
     private JButton doubleItemBtn;
     private UserCard[] userCards = new UserCard[4];
@@ -85,8 +83,8 @@ public class ClientGUI extends JFrame {
     //  프레임, 소켓 연결 준비
     // ===============================
     public ClientGUI() {
-        clientSocket = new ClientSocket(this, SERVER_IP, SERVER_PORT);
-        objSocket = new ObjSocket(this, SERVER_IP, SERVER_PORT + 1);
+        clientSocket = new ClientSocket(this, SERVER_IP, Protocol.PORT);
+        objSocket = new ObjSocket(this, SERVER_IP, Protocol.PORT + 1);
 
         setTitle("초성 퀴즈 온라인 - ClientGUI");
         setSize(840, 700);
@@ -365,7 +363,7 @@ public class ClientGUI extends JFrame {
         lobbyEmoticonBtn.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
-                showEmoticonPopup(lobbyEmoticonBtn, LOBBY_ROOM_ID);
+                showEmoticonPopup(lobbyEmoticonBtn, Protocol.LOBBY_ROOM_ID);
             }
         });
 
@@ -401,7 +399,7 @@ public class ClientGUI extends JFrame {
                     JOptionPane.showMessageDialog(ClientGUI.this, "채팅에 |, ;, , 문자는 사용할 수 없습니다.");
                     return;
                 }
-                clientSocket.sendMessage(Protocol.build(Protocol.CHAT, LOBBY_ROOM_ID, message));
+                clientSocket.sendMessage(Protocol.build(Protocol.CHAT, Protocol.LOBBY_ROOM_ID, message));
                 lobbyChatInput.setText("");
             }
         });
@@ -1652,7 +1650,7 @@ public class ClientGUI extends JFrame {
     // 다음 라운드 시작 전 카운트다운 표시 (서버 대기시간 3초에 맞춤)
     private void startNextRoundCountdown(final String baseMsg) {
         stopNextRoundTimer();
-        nextRoundWaitSec = 3;
+        nextRoundWaitSec = Protocol.NEXT_ROUND_WAIT;
         timerLabel.setText("다음 " + nextRoundWaitSec + "초");
         quizQuestionLabel.setText(baseMsg + " (" + nextRoundWaitSec + "초 후 다음 라운드)");
 
@@ -1720,8 +1718,8 @@ public class ClientGUI extends JFrame {
         // 문제 나오는 동안에는 채팅창이 정답 입력창으로 바뀜
         lastSentTyping = "";
         setRoundInputMode(true);
-        roundLabel.setText(round + " / 5 라운드");
-        timerLabel.setText("30초");
+        roundLabel.setText(round + " / " + Protocol.TOTAL_ROUNDS + " 라운드");
+        timerLabel.setText(Protocol.ROUND_SECONDS + "초");
         chosungLabel.setText(chosung);
         quizQuestionLabel.setText(question);
         // 문제 설명이 길면 여러 줄로 보이게 함
@@ -1760,7 +1758,7 @@ public class ClientGUI extends JFrame {
             showUserBubble(winner, "CORRECT", answer + " (+" + point + "점)");
         }
 
-        if (currentRound < 5) {
+        if (currentRound < Protocol.TOTAL_ROUNDS) {
             startNextRoundCountdown(baseMsg);
         } else {
             quizQuestionLabel.setText(baseMsg + " 잠시 후 최종 결과가 나옵니다...");
@@ -2002,7 +2000,7 @@ public class ClientGUI extends JFrame {
         try {
             serverPort = Integer.parseInt(port.trim());
         } catch (NumberFormatException e) {
-            serverPort = SERVER_PORT;
+            serverPort = Protocol.PORT;
         }
         clientSocket = new ClientSocket(this, serverIp, serverPort);
         objSocket = new ObjSocket(this, serverIp, serverPort + 1);
@@ -2011,7 +2009,7 @@ public class ClientGUI extends JFrame {
 
     // 파일 모드로 받은 효과음 표시 (소리는 ObjSocket 에서 재생)
     public void onFile(String sender, String kind, String fileName, byte[] data) {
-        if (!ObjSocket.KIND_SOUND.equals(kind)) {
+        if (!Protocol.KIND_SOUND.equals(kind)) {
             return;
         }
         if ("SERVER".equals(sender)) {

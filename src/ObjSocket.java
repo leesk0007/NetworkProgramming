@@ -17,9 +17,6 @@ import java.net.Socket;
 // 이모티콘, 사진, 효과음 파일을 ChatMsg 객체로 주고받는 연결
 public class ObjSocket {
 
-    // 보내는 종류 (message 맨 앞에 붙임)
-    public static final String KIND_SOUND = "SOUND";
-
     private String serverIp;
     private int serverPort;
     private Socket socket;
@@ -121,7 +118,7 @@ public class ObjSocket {
                     final ChatMsg fileMsg = msg;
                     final String[] tokens = msg.message.split(Protocol.SEP);
                     // 효과음이면 받은 내용 그대로 재생
-                    if (tokens[0].equals(KIND_SOUND)) {
+                    if (tokens[0].equals(Protocol.KIND_SOUND)) {
                         playData(data);
                     }
                     SwingUtilities.invokeLater(new Runnable() {
