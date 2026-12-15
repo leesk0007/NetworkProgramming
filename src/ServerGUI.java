@@ -538,6 +538,8 @@ public class ServerGUI extends JFrame {
 		String answer = "";
 		String chosung = "";
 		boolean solved = false;
+		// 지금 진행 중인 라운드 (아이템 사용 가능 여부 확인용)
+		int nowRound = 0;
 
 		Thread gameThread = null;
 
@@ -816,9 +818,11 @@ public class ServerGUI extends JFrame {
 						chosung = getChosung(answer);
 						solved = false;
 
+						nowRound = round;
 						broadcasting(Protocol.SHOW_QUIZ + "|" + round + "|" + chosung + "|" + questions.get(index));
 						broadcastingSound("round_next.wav");
 						printDisplay("[" + id + "번 방] " + round + "라운드 출제: " + answer + " (" + chosung + ")");
+						applyItems();
 
 						for (int sec = 1; sec <= Protocol.ROUND_SECONDS; sec++) {
 							try {
@@ -847,6 +851,7 @@ public class ServerGUI extends JFrame {
 						}
 
 						timeOver();
+						clearItems();
 
 						try {
 							Thread.sleep(Protocol.NEXT_ROUND_WAIT * 1000);
@@ -855,6 +860,8 @@ public class ServerGUI extends JFrame {
 						}
 					}
 
+					clearItems();
+					nowRound = 0;
 					playing = false;
 					if (members.size() == 1) {
 						printDisplay("[" + id + "번 방] 1명 남아서 게임 종료");
@@ -880,6 +887,38 @@ public class ServerGUI extends JFrame {
 			gameThread.start();
 		}
 
+		// 지난 라운드에 쓴 아이템을 이번 라운드에 적용
+		void applyItems() {
+			Vector<ClientHandler> list = new Vector<ClientHandler>(members);
+			for (int i = 0; i < list.size(); i++) {
+				ClientHandler c = list.get(i);
+				if (c.doubleNext == true) {
+					c.doubleNext = false;
+					c.doubleScore = true;
+					printDisplay("[" + id + "번 방] " + c.uid + " 점수 2배 적용");
+				}
+				if (c.banNext == true) {
+					c.banNext = false;
+					c.banned = true;
+					c.sendMessage(Protocol.INPUT_LOCK + "|" + Protocol.ROUND_SECONDS);
+					printDisplay("[" + id + "번 방] " + c.uid + " 입력 금지 적용");
+				}
+			}
+		}
+
+		// 라운드 끝나면 이번 라운드 아이템 효과 풀기
+		void clearItems() {
+			Vector<ClientHandler> list = new Vector<ClientHandler>(members);
+			for (int i = 0; i < list.size(); i++) {
+				ClientHandler c = list.get(i);
+				c.doubleScore = false;
+				if (c.banned == true) {
+					c.banned = false;
+					c.sendMessage(Protocol.INPUT_UNLOCK);
+				}
+			}
+		}
+
 		// 게임 진행 중지
 		void stop() {
 			gameThread = null;
@@ -897,6 +936,9 @@ public class ServerGUI extends JFrame {
 		private boolean hasDoubleItem = false;
 		private boolean doubleScore = false;
 		private boolean banned = false;
+		// 다음 라운드에 걸릴 아이템
+		private boolean doubleNext = false;
+		private boolean banNext = false;
 		private boolean ready = false;
 		private String team = Protocol.TEAM_NONE;
 		// 이 사람의 이미지/파일 연결
@@ -926,7 +968,7 @@ public class ServerGUI extends JFrame {
 					}
 
 					if (uid == null && !msg[0].equals(Protocol.SET_NAME)) {
-						sendMessage(Protocol.ERROR + "|로그인이 필요합니다");
+						sendMessage(Protocol.ERROR + "|로그인 필요");
 						continue;
 					}
 
@@ -1359,6 +1401,8 @@ public class ServerGUI extends JFrame {
 				c.hasDoubleItem = true;
 				c.doubleScore = false;
 				c.banned = false;
+				c.doubleNext = false;
+				c.banNext = false;
 				c.ready = false;
 			}
 			room.playing = true;
@@ -1400,6 +1444,11 @@ public class ServerGUI extends JFrame {
 				sendMessage(Protocol.ITEM_FAIL + "|게임 중이 아님");
 				return;
 			}
+			// 아이템은 다음 라운드에 걸리니까 마지막 라운드에는 못 씀
+			if (room.nowRound >= Protocol.TOTAL_ROUNDS) {
+				sendMessage(Protocol.ITEM_FAIL + "|마지막 라운드에는 사용 불가");
+				return;
+			}
 
 			if (msg[2].equals(Protocol.ITEM_DOUBLE_SCORE)) {
 				if (!hasDoubleItem) {
@@ -1407,9 +1456,10 @@ public class ServerGUI extends JFrame {
 					return;
 				}
 				hasDoubleItem = false;
-				doubleScore = true;
+				doubleNext = true;
 				room.broadcasting(Protocol.ITEM_APPLIED + "|" + uid + "|" + msg[2] + "|" + uid);
-				printDisplay("[" + room.id + "번 방] 아이템: " + uid + " 점수 2배");
+				room.broadcasting(Protocol.CHAT + "|" + uid + "|점수2배 아이템 사용 (다음 라운드 적용)");
+				printDisplay("[" + room.id + "번 방] 아이템: " + uid + " 점수 2배 (다음 라운드)");
 
 			} else if (msg[2].equals(Protocol.ITEM_BAN_INPUT)) {
 				if (!hasBanItem) {
@@ -1433,25 +1483,10 @@ public class ServerGUI extends JFrame {
 				}
 
 				hasBanItem = false;
-				target.banned = true;
+				target.banNext = true;
 				room.broadcasting(Protocol.ITEM_APPLIED + "|" + uid + "|" + msg[2] + "|" + target.uid);
-				target.sendMessage(Protocol.INPUT_LOCK + "|" + Protocol.LOCK_SECONDS);
-				printDisplay("[" + room.id + "번 방] 아이템: " + uid + " -> " + target.uid + " 입력 금지");
-
-				final ClientHandler t = target;
-				Thread unlockThread = new Thread(new Runnable() {
-					@Override
-					public void run() {
-						try {
-							Thread.sleep(Protocol.LOCK_SECONDS * 1000);
-						} catch (InterruptedException e) {
-							return;
-						}
-						t.banned = false;
-						t.sendMessage(Protocol.INPUT_UNLOCK);
-					}
-				});
-				unlockThread.start();
+				room.broadcasting(Protocol.CHAT + "|" + uid + "|" + target.uid + " 입력금지 아이템 사용 (다음 라운드 적용)");
+				printDisplay("[" + room.id + "번 방] 아이템: " + uid + " -> " + target.uid + " 입력 금지 (다음 라운드)");
 
 			} else {
 				sendMessage(Protocol.ITEM_FAIL + "|없는 아이템");
