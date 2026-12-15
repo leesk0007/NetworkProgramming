@@ -91,7 +91,7 @@ public class ClientGUI extends JFrame {
         objSocket = new ObjSocket(this, SERVER_IP, SERVER_PORT + 1);
 
         setTitle("초성 퀴즈 온라인 - ClientGUI");
-        setSize(800, 650);
+        setSize(840, 700);
 
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
@@ -320,7 +320,7 @@ public class ClientGUI extends JFrame {
         lobbyChatInput.setFont(new Font("맑은 고딕", Font.PLAIN, 12));
         lobbyChatInput.setPreferredSize(new Dimension(0, 28));
 
-        JButton lobbyEmoticonBtn = new JButton("이모티콘");
+        final JButton lobbyEmoticonBtn = createEmoticonButton();
         lobbyEmoticonBtn.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
@@ -605,23 +605,22 @@ public class ClientGUI extends JFrame {
         quizBox.setBackground(Color.WHITE);
         quizBox.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(Color.BLACK, 1),
-                BorderFactory.createEmptyBorder(14, 20, 14, 20)
+                BorderFactory.createEmptyBorder(12, 20, 12, 20)
         ));
-        quizBox.setPreferredSize(new Dimension(620, 235));
-        // 문제 설명(사전 뜻풀이)이 길어서 3줄까지 보이게 높이를 늘림
+        // 문제 설명(사전 뜻풀이)이 길어서 3줄까지 보이고 입력줄·아이템줄이 모두 들어가게 높이 설정
         quizBox.setPreferredSize(new Dimension(620, 280));
 
         quizQuestionLabel = new JLabel("방장이 게임을 시작할 때까지 기다려주세요.", SwingConstants.CENTER);
         quizQuestionLabel.setFont(new Font("맑은 고딕", Font.BOLD, 15));
         quizQuestionLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
-        quizQuestionLabel.setPreferredSize(new Dimension(560, 64));
-        quizQuestionLabel.setMaximumSize(new Dimension(560, 64));
+        quizQuestionLabel.setPreferredSize(new Dimension(560, 56));
+        quizQuestionLabel.setMaximumSize(new Dimension(560, 56));
 
         chosungLabel = new JLabel("ㅅ ㅅ ㅊ ㅂ", SwingConstants.CENTER);
         chosungLabel.setFont(new Font("맑은 고딕", Font.BOLD, 28));
         chosungLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
-        chosungLabel.setMaximumSize(new Dimension(480, 56));
-        chosungLabel.setPreferredSize(new Dimension(480, 56));
+        chosungLabel.setMaximumSize(new Dimension(480, 52));
+        chosungLabel.setPreferredSize(new Dimension(480, 52));
         chosungLabel.setBorder(BorderFactory.createLineBorder(Color.BLACK, 1));
 
         // 힌트 보여주는 창
@@ -634,8 +633,8 @@ public class ClientGUI extends JFrame {
         hintLabel.setMaximumSize(new Dimension(480, 28));
         hintLabel.setPreferredSize(new Dimension(480, 28));
 
-        // 입력창 + 입력모드/채팅범위 + 이모티콘 + 아이템 버튼 2종
-        JPanel inputRow = new JPanel(new FlowLayout(FlowLayout.CENTER, 5, 0));
+        // 입력줄: [전체/팀] + [채팅/정답] + 입력창 + 이모티콘 아이콘 버튼
+        JPanel inputRow = new JPanel(new FlowLayout(FlowLayout.CENTER, 6, 0));
         inputRow.setOpaque(false);
         inputRow.setMaximumSize(new Dimension(590, 36));
 
@@ -648,34 +647,41 @@ public class ClientGUI extends JFrame {
         inputModeLabel.setFont(new Font("맑은 고딕", Font.BOLD, 12));
         inputModeLabel.setForeground(new Color(60, 100, 180));
 
-        roomInputField = new JTextField(15);
+        roomInputField = new JTextField(18);
         roomInputField.setFont(new Font("맑은 고딕", Font.PLAIN, 13));
-        roomInputField.setPreferredSize(new Dimension(170, 28));
+        roomInputField.setPreferredSize(new Dimension(220, 28));
 
-        roomEmoticonBtn = new JButton("이모티콘");
-        roomEmoticonBtn.setMargin(new Insets(3, 6, 3, 6));
-
-        banItemBtn = new JButton("입력금지");
-        banItemBtn.setMargin(new Insets(3, 6, 3, 6));
-        doubleItemBtn = new JButton("점수2배");
-        doubleItemBtn.setMargin(new Insets(3, 6, 3, 6));
-        banItemBtn.setEnabled(false);
-        doubleItemBtn.setEnabled(false);
+        roomEmoticonBtn = createEmoticonButton();
 
         inputRow.add(chatScopeBtn);
         inputRow.add(inputModeLabel);
         inputRow.add(roomInputField);
         inputRow.add(roomEmoticonBtn);
-        inputRow.add(banItemBtn);
-        inputRow.add(doubleItemBtn);
+
+        // 아이템 줄: 입력금지 + 점수2배 버튼을 별도 행에 배치해 잘림 방지
+        JPanel itemRow = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 0));
+        itemRow.setOpaque(false);
+        itemRow.setMaximumSize(new Dimension(590, 34));
+
+        banItemBtn = new JButton("입력금지");
+        banItemBtn.setMargin(new Insets(3, 10, 3, 10));
+        doubleItemBtn = new JButton("점수2배");
+        doubleItemBtn.setMargin(new Insets(3, 10, 3, 10));
+        banItemBtn.setEnabled(false);
+        doubleItemBtn.setEnabled(false);
+
+        itemRow.add(banItemBtn);
+        itemRow.add(doubleItemBtn);
 
         quizBox.add(quizQuestionLabel);
-        quizBox.add(Box.createVerticalStrut(12));
+        quizBox.add(Box.createVerticalStrut(8));
         quizBox.add(chosungLabel);
-        quizBox.add(Box.createVerticalStrut(10));
+        quizBox.add(Box.createVerticalStrut(8));
         quizBox.add(hintLabel);
-        quizBox.add(Box.createVerticalStrut(12));
+        quizBox.add(Box.createVerticalStrut(10));
         quizBox.add(inputRow);
+        quizBox.add(Box.createVerticalStrut(6));
+        quizBox.add(itemRow);
 
         quizWrapper.add(quizBox);
 
@@ -938,6 +944,17 @@ public class ClientGUI extends JFrame {
         }
         clientSocket.sendMessage(Protocol.build(Protocol.WHISPER, target, msg));
         return true;
+    }
+
+    // 스마일 이모티콘 아이콘을 담은 공통 이모티콘 버튼 생성
+    private JButton createEmoticonButton() {
+        ImageIcon smileIcon = EmoticonManager.getIcon("smile", 20);
+        JButton btn = (smileIcon != null) ? new JButton(smileIcon) : new JButton("이모티콘");
+        btn.setToolTipText("이모티콘");
+        btn.setMargin(new Insets(2, 6, 2, 6));
+        btn.setPreferredSize(new Dimension(38, 28));
+        btn.setFocusPainted(false);
+        return btn;
     }
 
     // 이모티콘 2x3 선택 팝업 열기
