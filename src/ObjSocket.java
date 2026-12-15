@@ -1,6 +1,8 @@
 import javax.sound.sampled.AudioInputStream;
 import javax.sound.sampled.AudioSystem;
 import javax.sound.sampled.Clip;
+import javax.sound.sampled.LineEvent;
+import javax.sound.sampled.LineListener;
 import javax.swing.ImageIcon;
 import javax.swing.SwingUtilities;
 import java.io.BufferedInputStream;
@@ -165,7 +167,15 @@ public class ObjSocket {
             public void run() {
                 try {
                     AudioInputStream audioStream = AudioSystem.getAudioInputStream(new ByteArrayInputStream(data));
-                    Clip clip = AudioSystem.getClip();
+                    final Clip clip = AudioSystem.getClip();
+                    clip.addLineListener(new LineListener() {
+                        @Override
+                        public void update(LineEvent event) {
+                            if (event.getType() == LineEvent.Type.STOP) {
+                                clip.close();
+                            }
+                        }
+                    });
                     clip.open(audioStream);
                     clip.start();
                 } catch (Exception e) {
@@ -173,6 +183,7 @@ public class ObjSocket {
                 }
             }
         });
+        thread.setDaemon(true);
         thread.start();
     }
 

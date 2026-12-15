@@ -6,9 +6,11 @@ import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
@@ -357,6 +359,36 @@ public class ServerGUI extends JFrame {
 		}
 	}
 
+	// 효과음 파일을 바이트 배열로 읽기
+	private byte[] loadSoundBytes(String fileName) {
+		try {
+			File file = new File("src/sounds/" + fileName);
+			if (!file.exists()) {
+				file = new File("sounds/" + fileName);
+			}
+			InputStream in = null;
+			if (file.exists()) {
+				in = new FileInputStream(file);
+			} else {
+				in = ServerGUI.class.getResourceAsStream("/sounds/" + fileName);
+			}
+			if (in == null) {
+				return null;
+			}
+			ByteArrayOutputStream out = new ByteArrayOutputStream();
+			byte[] buf = new byte[4096];
+			int nRead;
+			while ((nRead = in.read(buf)) != -1) {
+				out.write(buf, 0, nRead);
+			}
+			in.close();
+			return out.toByteArray();
+		} catch (IOException e) {
+			System.err.println("효과음 읽기 오류> " + e.getMessage());
+			return null;
+		}
+	}
+
 	// 문제 데이터 값 추출
 	private String getValue(String line) {
 		String value = line.substring(line.indexOf(":") + 1).trim();
@@ -538,6 +570,23 @@ public class ServerGUI extends JFrame {
 			}
 		}
 
+		// 효과음 파일 방 전체 전송
+		void broadcastingSound(String fileName) {
+			byte[] data = loadSoundBytes(fileName);
+			if (data == null) {
+				return;
+			}
+			ChatMsg msg = new ChatMsg("SERVER", ChatMsg.MODE_TX_FILE,
+					ServerProtocol.SOUND + "|" + id + "|" + fileName, null, data.length);
+			Vector<ClientHandler> list = new Vector<ClientHandler>(members);
+			for (int i = 0; i < list.size(); i++) {
+				ClientHandler c = list.get(i);
+				if (c.obj != null) {
+					c.obj.sendFileData(msg, data);
+				}
+			}
+		}
+
 		// 팀 인원 세기
 		int countTeam(String team) {
 			Vector<ClientHandler> list = new Vector<ClientHandler>(members);
@@ -654,6 +703,7 @@ public class ServerGUI extends JFrame {
 				c.sendMessage(ServerProtocol.ANSWER_WRONG + "|" + word + "|" + reason);
 				broadcastingOthers(ServerProtocol.WRONG_BROADCAST + "|" + c.uid + "|" + word, c);
 				printDisplay("[" + id + "번 방] 오답(" + reason + "): " + c.uid + " - " + word);
+				broadcastingSound("wrong.wav");
 				return;
 			}
 
@@ -673,6 +723,7 @@ public class ServerGUI extends JFrame {
 			broadcasting(ServerProtocol.ROUND_END + "|" + c.uid + "|" + word + "|" + point);
 			broadcasting(getUserList());
 			broadcasting(ServerProtocol.SCORE_SYNC + "|" + getScoreList());
+			broadcastingSound("correct.wav");
 			printDisplay("[" + id + "번 방] 정답: " + c.uid + " +" + point + "점 (" + getScoreList() + ")");
 			// 팀 점수는 클라이언트가 개인 점수로 계산하니까 서버 로그에만 출력
 			if (mode.equals(ServerProtocol.MODE_TEAM)) {
@@ -687,6 +738,7 @@ public class ServerGUI extends JFrame {
 			}
 			solved = true;
 			broadcasting(ServerProtocol.ROUND_END + "|-|" + answer + "|0");
+			broadcastingSound("wrong.wav");
 			printDisplay("[" + id + "번 방] 시간 초과, 정답: " + answer);
 		}
 
@@ -756,6 +808,7 @@ public class ServerGUI extends JFrame {
 						solved = false;
 
 						broadcasting(ServerProtocol.SHOW_QUIZ + "|" + round + "|" + chosung + "|" + questions.get(index));
+						broadcastingSound("round_next.wav");
 						printDisplay("[" + id + "번 방] " + round + "라운드 출제: " + answer + " (" + chosung + ")");
 
 						for (int sec = 1; sec <= ServerProtocol.ROUND_SECONDS; sec++) {

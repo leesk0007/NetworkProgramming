@@ -77,8 +77,6 @@ public class ClientGUI extends JFrame {
 
     // 사진, 효과음 파일은 따로 연결한 ObjSocket 으로 주고받음 (포트+1, ChatMsg 객체)
     private ObjSocket objSocket;
-    private static final String[] SOUND_IDS = {"ding", "clap", "boo"};
-    private static final String[] SOUND_NAMES = {"딩동", "박수", "우우"};
     private JButton banItemBtn;
     private JButton doubleItemBtn;
     private UserCard[] userCards = new UserCard[4];
@@ -331,12 +329,12 @@ public class ClientGUI extends JFrame {
         lobbyInputRow.add(lobbyChatInput, BorderLayout.CENTER);
         lobbyInputRow.add(lobbyEmoticonBtn, BorderLayout.EAST);
 
-        // 사진, 효과음 보내기 버튼 (실제 파일 데이터를 보냄)
-        JButton lobbySendBtn = new JButton("사진·효과음");
+        // 사진 보내기 버튼 (실제 이미지 데이터를 보냄)
+        JButton lobbySendBtn = new JButton("사진");
         lobbySendBtn.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
-                showSendMenu(LOBBY_ROOM_ID);
+                selectImage(LOBBY_ROOM_ID);
             }
         });
         lobbyInputRow.add(lobbySendBtn, BorderLayout.WEST);
@@ -579,13 +577,13 @@ public class ClientGUI extends JFrame {
         rightControlPanel.add(roundLabel);
         rightControlPanel.add(timerLabel);
         rightControlPanel.add(changeTeamBtn);
-        // 사진, 효과음 보내기 버튼
-        JButton roomSendBtn = new JButton("보내기");
+        // 사진 보내기 버튼
+        JButton roomSendBtn = new JButton("사진");
         roomSendBtn.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
                 if (!currentRoomId.isEmpty()) {
-                    showSendMenu(currentRoomId);
+                    selectImage(currentRoomId);
                 }
             }
         });
@@ -1724,7 +1722,6 @@ public class ClientGUI extends JFrame {
         // 문제 설명이 길면 여러 줄로 보이게 함
         quizQuestionLabel.setText("<html><center>" + question + "</center></html>");
         hintLabel.setText("힌트: 아직 공개되지 않았습니다.");
-        SoundManager.play(SoundManager.ROUND_NEXT);
         roomInputField.requestFocusInWindow();
     }
 
@@ -1737,7 +1734,6 @@ public class ClientGUI extends JFrame {
     }
 
     public void onAnswerWrong(String word, String reason) {
-        SoundManager.play(SoundManager.WRONG);
         showUserBubble(myNickname, "WRONG", word + " (" + reason + ")");
     }
 
@@ -1756,7 +1752,6 @@ public class ClientGUI extends JFrame {
             baseMsg = "아쉽네요! 정답은 [" + answer + "] 입니다.";
         } else {
             baseMsg = winner + "님 정답! (+" + point + "점)";
-            SoundManager.play(SoundManager.CORRECT);
             showUserBubble(winner, "CORRECT", answer + " (+" + point + "점)");
         }
 
@@ -1993,53 +1988,6 @@ public class ClientGUI extends JFrame {
     // 사진 / 효과음 보내기 (ObjSocket, ChatMsg 객체 스트림)
     // ===============================
 
-    // 보내기: 효과음 / 사진 중 고르기
-    private void showSendMenu(String roomId) {
-        String[] kinds = {"효과음", "사진"};
-        int select = JOptionPane.showOptionDialog(this, "무엇을 보낼까요?", "보내기",
-                JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, kinds, kinds[0]);
-
-        if (select == 0) {
-            Object selected = JOptionPane.showInputDialog(this, "보낼 효과음을 고르세요.", "효과음",
-                    JOptionPane.QUESTION_MESSAGE, null, SOUND_NAMES, SOUND_NAMES[0]);
-            if (selected == null) {
-                return;
-            }
-            for (int i = 0; i < SOUND_NAMES.length; i++) {
-                if (SOUND_NAMES[i].equals(selected)) {
-                    sendSound(roomId, SOUND_IDS[i], SOUND_NAMES[i]);
-                }
-            }
-        } else if (select == 1) {
-            selectImage(roomId);
-        }
-    }
-
-    // 효과음 파일을 파일 모드로 전송
-    private void sendSound(String roomId, String id, String name) {
-        File file = new File("src/sounds/" + id + ".wav");
-        if (file.exists() == false) {
-            file = new File("sounds/" + id + ".wav");
-        }
-        if (file.exists() == false) {
-            JOptionPane.showMessageDialog(this, "효과음 파일을 찾을 수 없습니다. (src/sounds 폴더 확인)");
-            return;
-        }
-        objSocket.sendFile(ObjSocket.KIND_SOUND, roomId, file);
-
-        // 서버는 보낸 사람한테는 안 돌려주니까 내 쪽은 바로 재생하고 표시
-        SoundManager.play(id + ".wav");
-        if (currentRoomId.isEmpty()) {
-            appendLobbyText("[효과음] " + myNickname + " : ♪ " + name, new Color(40, 90, 170));
-        } else {
-            for (int i = 0; i < 4; i++) {
-                if (myNickname.equals(userCards[i].getUserName())) {
-                    userCards[i].showSoundBubble(name);
-                }
-            }
-        }
-    }
-
     // 사진 파일 골라서 이미지 모드로 전송 ([선택하기])
     private void selectImage(String roomId) {
         JFileChooser chooser = new JFileChooser();
@@ -2098,18 +2046,15 @@ public class ClientGUI extends JFrame {
         if (!ObjSocket.KIND_SOUND.equals(kind)) {
             return;
         }
-        String name = fileName;
-        for (int i = 0; i < SOUND_IDS.length; i++) {
-            if (fileName.equals(SOUND_IDS[i] + ".wav")) {
-                name = SOUND_NAMES[i];
-            }
+        if ("SERVER".equals(sender)) {
+            return;
         }
         if (currentRoomId.isEmpty()) {
-            appendLobbyText("[효과음] " + sender + " : ♪ " + name, new Color(40, 90, 170));
+            appendLobbyText("[효과음] " + sender + " : ♪ " + fileName, new Color(40, 90, 170));
         } else {
             for (int i = 0; i < 4; i++) {
                 if (sender.equals(userCards[i].getUserName())) {
-                    userCards[i].showSoundBubble(name);
+                    userCards[i].showSoundBubble(fileName);
                 }
             }
         }
