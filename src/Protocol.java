@@ -74,9 +74,8 @@ public final class Protocol {
     public static final String TYPING_SHARE = "TYPING_SHARE"; // 서 -> 클: TYPING_SHARE|유저닉네임|입력중인글자
     public static final String ERROR = "ERROR"; // 서 -> 클: ERROR|오류내용
 
-    // 5. 로비 방번호, 이모지, 효과음
+    // 5. 로비 방번호, 효과음
     public static final String LOBBY_ROOM_ID = "0";
-    public static final String KIND_IMAGE = "IMAGE";
     public static final String KIND_SOUND = "SOUND";
 
     // 게임 설정 값 (프로토콜 아님, 서버/클라 같이 쓰는 용도)
