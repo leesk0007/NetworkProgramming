@@ -9,6 +9,8 @@ import javax.swing.text.StyledDocument;
 import java.awt.*;
 import java.awt.event.*;
 import java.util.ArrayList;
+import java.util.Scanner;
+import java.io.*;
 
 public class ClientGUI extends JFrame {
 
@@ -85,6 +87,10 @@ public class ClientGUI extends JFrame {
     public ClientGUI() {
         clientSocket = new ClientSocket(this, SERVER_IP, Protocol.PORT);
         objSocket = new ObjSocket(this, SERVER_IP, Protocol.PORT + 1);
+
+        // 실행 폴더의 server.txt 에서 서버 주소 읽기
+        readServerFile("server.txt");
+        setServerAddress(serverIp, serverPort + "");
 
         setTitle("초성 퀴즈 온라인 - ClientGUI");
         setSize(840, 700);
@@ -1990,6 +1996,27 @@ public class ClientGUI extends JFrame {
     // ===============================
     // 효과음 수신 처리 (ObjSocket, ChatMsg 객체 스트림)
     // ===============================
+
+    // server.txt 읽기 (첫 줄 IP, 둘째 줄 포트)
+    private void readServerFile(String fileName) {
+        try {
+            Scanner reader = new Scanner(new BufferedReader(new InputStreamReader(new FileInputStream(fileName), "UTF-8")));
+
+            if (reader.hasNext()) {
+                serverIp = reader.next();
+            }
+            if (reader.hasNext()) {
+                serverPort = Integer.parseInt(reader.next());
+            }
+            reader.close();
+
+            System.out.println("server.txt 불러오기: " + serverIp + " " + serverPort);
+        } catch (FileNotFoundException e) {
+            System.err.println("server.txt 없음: " + e.getMessage());
+        } catch (UnsupportedEncodingException e) {
+            System.err.println("파일의 인코딩 형식을 확인하세요: " + e.getMessage());
+        }
+    }
 
     // 입력한 서버 주소로 소켓 다시 만들기 (접속 전에만)
     private void setServerAddress(String ip, String port) {
