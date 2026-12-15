@@ -25,7 +25,7 @@ public class ChatMsg implements Serializable {
 		this.size = size;
 	}
 
-	// 파일 크기 없는 메시지 (문자열, 이미지)
+	// 파일 크기 없는 메시지
 	public ChatMsg(String userID, int code, String message, ImageIcon image) {
 		this(userID, code, message, image, 0);
 	}

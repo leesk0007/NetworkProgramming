@@ -39,7 +39,7 @@ public class ServerGUI extends JFrame {
 	private ServerSocket serverSocket = null;
 
 	private Thread acceptThread = null;
-	// 이미지, 파일(효과음)은 포트+1 에서 ChatMsg 객체로 따로 받음
+	// 효과음 연결용 서버 소켓
 	private ServerSocket objServerSocket = null;
 	private Thread objAcceptThread = null;
 	private Vector<ClientHandler> users = new Vector<ClientHandler>();
@@ -235,23 +235,22 @@ public class ServerGUI extends JFrame {
 		}
 	}
 
-	// 이미지/파일 연결 받기 (포트+1)
+	// 효과음 연결 받기
 	private void startObjServer() {
 		Socket objSocket = null;
 		try {
 			objServerSocket = new ServerSocket(port + 1);
-			printDisplay("이미지/파일 연결 대기 (포트 " + (port + 1) + ")");
+			printDisplay("효과음 연결 대기 (포트 " + (port + 1) + ")");
 
 			while (objAcceptThread == Thread.currentThread()) {
 				objSocket = objServerSocket.accept();
-				String oAddr = objSocket.getInetAddress().getHostAddress();
 				ObjHandler oHandler = new ObjHandler(objSocket);
 				oHandler.start();
 			}
 		} catch (SocketException e) {
-			printDisplay("이미지/파일 소켓 종료");
+			printDisplay("효과음 소켓 종료");
 		} catch (IOException e) {
-			System.err.println("이미지/파일 소켓 오류> " + e.getMessage());
+			System.err.println("효과음 소켓 오류> " + e.getMessage());
 		}
 	}
 
@@ -538,7 +537,7 @@ public class ServerGUI extends JFrame {
 		String answer = "";
 		String chosung = "";
 		boolean solved = false;
-		// 지금 진행 중인 라운드 (아이템 사용 가능 여부 확인용)
+		// 지금 라운드
 		int nowRound = 0;
 
 		Thread gameThread = null;
@@ -941,7 +940,7 @@ public class ServerGUI extends JFrame {
 		private boolean banNext = false;
 		private boolean ready = false;
 		private String team = Protocol.TEAM_NONE;
-		// 이 사람의 이미지/파일 연결
+		// 이 사람의 효과음 연결
 		private ObjHandler obj = null;
 
 		// 클라이언트 처리 객체 생성
@@ -1046,7 +1045,7 @@ public class ServerGUI extends JFrame {
 					try {
 						obj.objSocket.close();
 					} catch (IOException e) {
-						System.err.println("이미지/파일 소켓 닫기 오류> " + e.getMessage());
+						System.err.println("효과음 소켓 닫기 오류> " + e.getMessage());
 					}
 				}
 				if (uid == null) {
@@ -1272,7 +1271,7 @@ public class ServerGUI extends JFrame {
 			printChat("[귓속말] " + uid + " -> " + msg[1] + ": " + msg[2]);
 		}
 
-		// 이모티콘 전달 (EMOTICON|방번호|이모티콘ID -> EMOTICON|보낸사람|이모티콘ID)
+		// 이모티콘 전달
 		private void sendEmoticon(String[] msg) {
 			if (msg.length < 3) {
 				sendMessage(Protocol.ERROR + "|필드 부족");
@@ -1282,65 +1281,6 @@ public class ServerGUI extends JFrame {
 			} else if (checkRoom(msg)) {
 				room.broadcasting(Protocol.EMOTICON + "|" + uid + "|" + msg[2]);
 				printChat("[" + room.id + "번 방] " + uid + " 이모티콘: " + msg[2]);
-			}
-		}
-
-		// 이미지 전달 (사진) - 보낸 사람 포함 전체에게
-		private void sendImage(ChatMsg cm) {
-			// message: 종류|방번호|파일명
-			String[] msg = cm.message.split(Protocol.SEP);
-			if (msg.length < 3) {
-				sendMessage(Protocol.ERROR + "|필드 부족");
-				return;
-			}
-			cm.userID = uid;
-			if (room == null && msg[1].equals(Protocol.LOBBY_ROOM_ID)) {
-				Vector<ClientHandler> list = new Vector<ClientHandler>(users);
-				for (int i = 0; i < list.size(); i++) {
-					ClientHandler c = list.get(i);
-					if (c.uid != null && c.room == null && c.obj != null) {
-						c.obj.send(cm);
-					}
-				}
-				printChat("[로비] " + uid + " 이미지: " + msg[2]);
-			} else if (checkRoom(msg)) {
-				Vector<ClientHandler> list = new Vector<ClientHandler>(room.members);
-				for (int i = 0; i < list.size(); i++) {
-					ClientHandler c = list.get(i);
-					if (c.obj != null) {
-						c.obj.send(cm);
-					}
-				}
-				printChat("[" + room.id + "번 방] " + uid + " 이미지: " + msg[2]);
-			}
-		}
-
-		// 파일 전달 (효과음) - 보낸 사람 빼고 전달
-		private void sendFile(ChatMsg cm, byte[] data) {
-			String[] msg = cm.message.split(Protocol.SEP);
-			if (msg.length < 3) {
-				sendMessage(Protocol.ERROR + "|필드 부족");
-				return;
-			}
-			cm.userID = uid;
-			if (room == null && msg[1].equals(Protocol.LOBBY_ROOM_ID)) {
-				Vector<ClientHandler> list = new Vector<ClientHandler>(users);
-				for (int i = 0; i < list.size(); i++) {
-					ClientHandler c = list.get(i);
-					if (c != this && c.uid != null && c.room == null && c.obj != null) {
-						c.obj.sendFileData(cm, data);
-					}
-				}
-				printChat("[로비] " + uid + " 파일: " + msg[2] + " (" + data.length + "바이트)");
-			} else if (checkRoom(msg)) {
-				Vector<ClientHandler> list = new Vector<ClientHandler>(room.members);
-				for (int i = 0; i < list.size(); i++) {
-					ClientHandler c = list.get(i);
-					if (c != this && c.obj != null) {
-						c.obj.sendFileData(cm, data);
-					}
-				}
-				printChat("[" + room.id + "번 방] " + uid + " 파일: " + msg[2] + " (" + data.length + "바이트)");
 			}
 		}
 
@@ -1501,7 +1441,7 @@ public class ServerGUI extends JFrame {
 	}
 
 	// 서버 실행
-	// 이미지/파일 연결 하나 처리 (ChatMsg 객체 스트림)
+	// 효과음 연결 처리
 	private class ObjHandler extends Thread {
 		private Socket objSocket;
 		private ObjectOutputStream out;
@@ -1536,40 +1476,18 @@ public class ServerGUI extends JFrame {
 							}
 						}
 						if (owner == null) {
-							printDisplay("이미지/파일 연결 거부: " + cm.userID);
+							printDisplay("효과음 연결 거부: " + cm.userID);
 							break;
 						}
-						printDisplay(owner.uid + " 이미지/파일 연결됨");
+						printDisplay(owner.uid + " 효과음 연결됨");
 					} else if (cm.mode == ChatMsg.MODE_LOGOUT) {
 						break;
-					} else if (cm.mode == ChatMsg.MODE_TX_IMAGE) {
-						if (owner != null) {
-							owner.sendImage(cm);
-						}
-					} else if (cm.mode == ChatMsg.MODE_TX_FILE) {
-						// 파일 크기만큼 내용 받기 (다 읽어야 다음 메시지가 안 꼬임)
-						byte[] data = new byte[(int) cm.size];
-						int total = 0;
-						while (total < data.length) {
-							int nRead = bis.read(data, total, data.length - total);
-							if (nRead == -1) {
-								break;
-							}
-							total = total + nRead;
-						}
-						if (total < data.length) {
-							printDisplay("파일 받는 중 끊김: " + cm.message + " (" + total + "/" + data.length + ")");
-							break;
-						}
-						if (owner != null) {
-							owner.sendFile(cm, data);
-						}
 					}
 				}
 			} catch (IOException e) {
-				System.err.println("이미지/파일 읽기 오류> " + e.getMessage());
+				System.err.println("효과음 읽기 오류> " + e.getMessage());
 			} catch (ClassNotFoundException e) {
-				System.err.println("이미지/파일 객체 오류> " + e.getMessage());
+				System.err.println("효과음 객체 오류> " + e.getMessage());
 			} finally {
 				if (owner != null && owner.obj == this) {
 					owner.obj = null;
@@ -1577,7 +1495,7 @@ public class ServerGUI extends JFrame {
 				try {
 					cs.close();
 				} catch (IOException e) {
-					System.err.println("이미지/파일 닫기 오류> " + e.getMessage());
+					System.err.println("효과음 닫기 오류> " + e.getMessage());
 				}
 			}
 		}
@@ -1588,7 +1506,7 @@ public class ServerGUI extends JFrame {
 				out.writeObject(msg);
 				out.flush();
 			} catch (IOException e) {
-				System.err.println("이미지/파일 전송 오류> " + e.getMessage());
+				System.err.println("효과음 전송 오류> " + e.getMessage());
 			}
 		}
 
@@ -1599,7 +1517,7 @@ public class ServerGUI extends JFrame {
 				bos.write(data, 0, data.length);
 				bos.flush();
 			} catch (IOException e) {
-				System.err.println("이미지/파일 전송 오류> " + e.getMessage());
+				System.err.println("효과음 전송 오류> " + e.getMessage());
 			}
 		}
 

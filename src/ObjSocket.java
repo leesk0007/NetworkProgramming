@@ -7,14 +7,12 @@ import javax.swing.SwingUtilities;
 import java.io.BufferedInputStream;
 import java.io.ByteArrayInputStream;
 import java.io.BufferedOutputStream;
-import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.net.Socket;
 
-// 이모티콘, 사진, 효과음 파일을 ChatMsg 객체로 주고받는 연결
+// 서버 효과음 파일 받는 연결
 public class ObjSocket {
 
     private String serverIp;
@@ -56,7 +54,7 @@ public class ObjSocket {
             receiveThread.start();
             return true;
         } catch (IOException e) {
-            System.err.println("[이미지 연결] 서버 연결 실패: " + e.getMessage());
+            System.err.println("[효과음 연결] 서버 연결 실패: " + e.getMessage());
             return false;
         }
     }
@@ -70,30 +68,7 @@ public class ObjSocket {
             out.writeObject(msg);
             out.flush();
         } catch (IOException e) {
-            System.err.println("[이미지 연결] 전송 오류: " + e.getMessage());
-        }
-    }
-
-    // 파일 이름/크기를 먼저 보내고 내용은 bos 로 1024 바이트씩 보냄
-    public void sendFile(String kind, String roomId, File file) {
-        if (out == null) {
-            return;
-        }
-        try {
-            BufferedInputStream fis = new BufferedInputStream(new FileInputStream(file));
-            String fileName = file.getName();
-            long size = file.length();
-            send(new ChatMsg(uid, ChatMsg.MODE_TX_FILE, kind + Protocol.DELIM + roomId + Protocol.DELIM + fileName, null, size));
-
-            byte[] buffer = new byte[1024];
-            int nRead;
-            while ((nRead = fis.read(buffer)) != -1) {
-                bos.write(buffer, 0, nRead);
-            }
-            bos.flush();
-            fis.close();
-        } catch (IOException e) {
-            System.err.println("[이미지 연결] 파일 전송 오류: " + e.getMessage());
+            System.err.println("[효과음 연결] 전송 오류: " + e.getMessage());
         }
     }
 
@@ -130,7 +105,7 @@ public class ObjSocket {
                 }
             }
         } catch (Exception e) {
-            System.err.println("[이미지 연결] 연결 끊김: " + e.getMessage());
+            System.err.println("[효과음 연결] 연결 끊김: " + e.getMessage());
         }
     }
 
@@ -153,7 +128,7 @@ public class ObjSocket {
                     clip.open(audioStream);
                     clip.start();
                 } catch (Exception e) {
-                    System.err.println("[이미지 연결] 받은 효과음 재생 실패: " + e.getMessage());
+                    System.err.println("[효과음 연결] 받은 효과음 재생 실패: " + e.getMessage());
                 }
             }
         });
@@ -171,7 +146,7 @@ public class ObjSocket {
             out.close();
             socket.close();
         } catch (IOException e) {
-            System.err.println("[이미지 연결] 닫기 오류: " + e.getMessage());
+            System.err.println("[효과음 연결] 닫기 오류: " + e.getMessage());
         }
         socket = null;
         out = null;

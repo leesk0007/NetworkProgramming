@@ -73,7 +73,7 @@ public class ClientGUI extends JFrame {
     private JTextField roomInputField;
     private JButton roomEmoticonBtn;
 
-    // 사진, 효과음 파일은 따로 연결한 ObjSocket 으로 주고받음 (포트+1, ChatMsg 객체)
+    // 효과음 받는 연결
     private ObjSocket objSocket;
     private String serverIp = SERVER_IP;
     private int serverPort = Protocol.PORT;
@@ -155,7 +155,7 @@ public class ClientGUI extends JFrame {
         inputPanel.add(nicknameLabel);
         inputPanel.add(nicknameField);
 
-        // 서버 주소, 포트 입력 (처음 값은 기본값)
+        // 서버 주소, 포트 입력
         JLabel ipLabel = new JLabel("서버 IP");
         ipLabel.setFont(new Font("맑은 고딕", Font.PLAIN, 15));
         JTextField ipField = new JTextField(serverIp, 12);
@@ -1443,7 +1443,7 @@ public class ClientGUI extends JFrame {
     public void onLoginSuccess() {
         lobbyUserLabel.setText("로비 (" + myNickname + ")");
         showScreen(SCREEN_LOBBY);
-        // 사진, 효과음용 연결도 같이 접속
+        // 효과음용 연결도 같이 접속
         objSocket.connect(myNickname);
         clientSocket.sendMessage(Protocol.REQ_ROOM_LIST);
     }
@@ -1997,7 +1997,7 @@ public class ClientGUI extends JFrame {
     // 효과음 수신 처리 (ObjSocket, ChatMsg 객체 스트림)
     // ===============================
 
-    // server.txt 읽기 (첫 줄 IP, 둘째 줄 포트)
+    // server.txt 읽기
     private void readServerFile(String fileName) {
         try {
             Scanner reader = new Scanner(new BufferedReader(new InputStreamReader(new FileInputStream(fileName), "UTF-8")));
@@ -2018,7 +2018,7 @@ public class ClientGUI extends JFrame {
         }
     }
 
-    // 입력한 서버 주소로 소켓 다시 만들기 (접속 전에만)
+    // 입력한 주소로 소켓 다시 만들기
     private void setServerAddress(String ip, String port) {
         if (isConnected) {
             return;
@@ -2034,7 +2034,7 @@ public class ClientGUI extends JFrame {
     }
 
 
-    // 파일 모드로 받은 효과음 표시 (소리는 ObjSocket 에서 재생)
+    // 효과음 받았을 때 표시
     public void onFile(String sender, String kind, String fileName, byte[] data) {
         if (!Protocol.KIND_SOUND.equals(kind)) {
             return;
